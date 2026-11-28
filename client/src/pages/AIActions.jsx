@@ -41,6 +41,7 @@ export default function AIActions() {
   const [resultTeacherId, setResultTeacherId] = useState('')
   const [resultBusy, setResultBusy] = useState(false)
   const [resultMsg, setResultMsg] = useState('')
+  const [resultPreview, setResultPreview] = useState(null)
   const focusHint =
     focus === 'fee'
       ? 'Opened from Insights: Generate (templates) for fee reminders, then Approve & send.'
@@ -86,6 +87,44 @@ export default function AIActions() {
       setClasses(Array.isArray(r.data) ? r.data : r.data?.classes || [])
     }).catch(() => setClasses([]))
   }, [])
+
+  const loadResultPreview = async () => {
+    const schoolId = localStorage.getItem('schoolId')
+    if (!schoolId) return
+    if (!resultRoll.trim()) {
+      setResultMsg('Enter a roll number to load the result preview.')
+      setResultPreview(null)
+      return
+    }
+    setResultBusy(true)
+    setResultMsg('')
+    setResultPreview(null)
+    try {
+      const { data } = await axios.get(`${API_BASE_URL}/exams/${schoolId}/student-report`, {
+        params: { rollNumber: resultRoll.trim() },
+      })
+      const st = data.student || {}
+      const subs = data.subjects || []
+      const obtained = subs.reduce((a, s) => a + (Number(s.obtainedMarks) || 0), 0)
+      const total = subs.reduce((a, s) => a + (Number(s.maximumMarks) || 0), 0)
+      setResultPreview({
+        name: st.name || '—',
+        roll: st.rollNumber || resultRoll.trim(),
+        className: st.className || '—',
+        subjects: subs,
+        obtained,
+        total,
+        pct: total > 0 ? ((obtained / total) * 100).toFixed(2) : '0.00',
+        attendance: data.attendance?.rate,
+        examName: subs[0]?.examName || '',
+      })
+      setResultMsg(`Loaded ${subs.length} subject(s) for ${st.name || resultRoll.trim()}. Review below, then Auto-send.`)
+    } catch (err) {
+      setResultMsg(err.response?.data?.error || 'Could not load result for this roll number.')
+    } finally {
+      setResultBusy(false)
+    }
+  }
 
   const sendResultToParentByRoll = async () => {
     const schoolId = localStorage.getItem('schoolId')
@@ -367,17 +406,22 @@ export default function AIActions() {
 
         <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
           <h2 className="font-bold text-sm mb-2">Results → send to parents (SE)</h2>
-          <p className="text-xs text-slate-500 mb-3">Load by roll, or select a class / All classes. Principal signature is from Settings; pick class teacher optionally. Text auto-send for now (PDF after Cloudflare R2).</p>
+          <p className="text-xs text-slate-500 mb-3">
+            1) Enter roll and click <strong>Load result</strong> to preview. 2) Then <strong>Auto-send</strong> to the linked parent. Or choose a class / All classes to bulk-send (text only for now).
+          </p>
           <div className="flex flex-wrap gap-2 items-center">
             <input
               value={resultRoll}
-              onChange={(e) => setResultRoll(e.target.value)}
-              placeholder="Roll number (optional)"
+              onChange={(e) => { setResultRoll(e.target.value); setResultPreview(null) }}
+              placeholder="Roll number"
               className="text-sm px-3 py-2 rounded-xl border min-w-[140px]"
               style={{ borderColor: '#e2e8f0' }}
             />
+            <button type="button" disabled={resultBusy || !resultRoll.trim()} onClick={loadResultPreview} className="px-4 py-2 rounded-xl text-sm font-bold border" style={{ borderColor: '#0284c7', color: '#0284c7', background: '#fff' }}>
+              {resultBusy ? 'Loading…' : 'Load result'}
+            </button>
             <select value={resultClassId} onChange={(e) => setResultClassId(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[180px]" style={{ borderColor: '#e2e8f0' }}>
-              <option value="">Select class…</option>
+              <option value="">Select class (bulk)…</option>
               <option value="all">All classes</option>
               {classes.map((c) => (
                 <option key={c._id} value={c._id}>{c.name || 'Class'}</option>
@@ -394,6 +438,19 @@ export default function AIActions() {
             </button>
           </div>
           {resultMsg && <p className="text-xs mt-2 font-semibold" style={{ color: '#0c4a6e' }}>{resultMsg}</p>}
+          {resultPreview && (
+            <div className="mt-3 p-3 rounded-xl border text-sm" style={{ borderColor: '#bae6fd', background: '#f0f9ff' }}>
+              <div className="font-bold text-slate-800">{resultPreview.name} · Roll {resultPreview.roll}</div>
+              <div className="text-xs text-slate-500 mt-0.5">Class: {resultPreview.className}{resultPreview.examName ? ` · ${resultPreview.examName}` : ''}{resultPreview.attendance != null ? ` · Attendance ${resultPreview.attendance}%` : ''}</div>
+              <ul className="mt-2 space-y-0.5 text-slate-700">
+                {(resultPreview.subjects || []).map((s, i) => (
+                  <li key={i}>• {s.subject || 'Subject'}: {s.obtainedMarks ?? 0}/{s.maximumMarks ?? 100}</li>
+                ))}
+                {!(resultPreview.subjects || []).length && <li className="text-amber-700">No subject marks found yet — enter marks in Exams & Results first.</li>}
+              </ul>
+              <div className="mt-2 font-semibold">Total: {resultPreview.obtained}/{resultPreview.total} · {resultPreview.pct}%</div>
+            </div>
+          )}
         </div>
 
         {msg && <div className="mb-4 px-4 py-3 rounded-xl text-sm" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{msg}</div>}

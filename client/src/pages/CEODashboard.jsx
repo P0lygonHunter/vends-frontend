@@ -2440,9 +2440,13 @@ Promo label</label>
                   <div className="bg-white rounded-2xl border p-8 mb-6" style={{ borderColor: '#e2e8f0' }}>
                     <h3 className="font-bold text-lg mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Platform Modules</h3>
                     <p className="text-sm mb-4" style={{ color: '#64748b' }}>
-                      Turn modules <strong>OFF</strong> to hide them across every school (sidebar + API).
+                      Turn modules <strong>OFF</strong> to hide them across <strong>every</strong> school (sidebar + API).
                       Schools will not see a lock icon — the module simply does not exist for them.
                       Enforcement is server-side (404); frontend hide is secondary.
+                    </p>
+                    <p className="text-sm mb-4 px-3 py-2 rounded-xl" style={{ background: '#fff7ed', color: '#9a3412', border: '1px solid #fed7aa' }}>
+                      <strong>Plan-wise access</strong> (Starter / Standard / Premium) is controlled in code + Pricing / subscription plans — not this global switch.
+                      This page is an emergency kill-switch for all schools. Per-plan feature matrix: Starter = core + fees + basic broadcast/chat (text only); Standard = exams, result card, date sheet, reports, AI drafts; Premium = full finance + payroll.
                     </p>
                     {moduleVisMsg && (
                       <div className="mb-4 px-4 py-3 rounded-xl text-sm font-semibold" style={{ background: '#f0f9ff', color: '#0369a1' }}>{moduleVisMsg}</div>

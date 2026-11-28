@@ -16,6 +16,7 @@ export default function Reports() {
   const [classes, setClasses] = useState([])
   const [classId, setClassId] = useState('')
   const [rollNumber, setRollNumber] = useState('')
+  const [feeStatusFilter, setFeeStatusFilter] = useState('all') // all | paid | pending
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [sendMsg, setSendMsg] = useState('')
@@ -59,9 +60,33 @@ export default function Reports() {
       } else if (reportType === 'Fee Collection Report') {
         const { data } = await axios.get(`${API_BASE_URL}/fees/${schoolId}`)
         let list = Array.isArray(data) ? data : []
-        if (classId) list = list.filter((f) => String(f.classSectionId?._id || f.classSectionId) === String(classId))
+        if (classId) {
+          list = list.filter((f) => {
+            const cid = String(f.classSectionId?._id || f.classSectionId || f.studentId?.classSectionId?._id || f.studentId?.classSectionId || '')
+            return cid === String(classId)
+          })
+        }
+        const roll = rollNumber.trim().toLowerCase()
+        if (roll) {
+          list = list.filter((f) => {
+            const r = String(f.studentId?.rollNumber || f.rollNumber || '').toLowerCase()
+            return r === roll || r.endsWith(roll)
+          })
+        }
+        if (feeStatusFilter === 'paid') {
+          list = list.filter((f) => String(f.status || '').toLowerCase() === 'paid' || Number(f.balance) === 0)
+        } else if (feeStatusFilter === 'pending') {
+          list = list.filter((f) => String(f.status || '').toLowerCase() !== 'paid' && Number(f.balance) !== 0)
+        }
         setStudentList(list)
-        setReport({ mode: 'fees', title: 'Fee Collection Report' })
+        setReport({
+          mode: 'fees',
+          title: roll
+            ? `Fee Collection Report · Roll ${rollNumber.trim()}`
+            : feeStatusFilter !== 'all'
+              ? `Fee Collection Report · ${feeStatusFilter}`
+              : 'Fee Collection Report',
+        })
       }
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to generate report.')
@@ -173,14 +198,21 @@ export default function Reports() {
           <label className="text-xs font-bold">Roll Number
             <input value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} placeholder="e.g. 1042" className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: '#e2e8f0' }} />
           </label>
-          <div className="md:col-span-2 flex items-end">
+          <label className="text-xs font-bold">Fee scope
+            <select value={feeStatusFilter} onChange={(e) => setFeeStatusFilter(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: '#e2e8f0' }}>
+              <option value="all">All students (fees)</option>
+              <option value="pending">Pending fees only</option>
+              <option value="paid">Paid fees only</option>
+            </select>
+          </label>
+          <div className="flex items-end">
             <button type="button" disabled={loading} onClick={generate} className="w-full px-4 py-3 rounded-xl text-white text-sm font-bold disabled:opacity-60" style={{ background: '#0284c7' }}>
               {loading ? 'Generating…' : 'Generate Report'}
             </button>
           </div>
         </div>
         <p className="text-xs text-slate-500 mt-3">
-          Roll number dalo → us student ke <strong>saare subject marks + attendance ratio</strong> aayenge. Bina roll ke Student Report class list dikhata hai.
+          Enter a <strong>roll number</strong> to see only that student. For fees, use <strong>Fee scope</strong> (All / Pending / Paid) and optional class filter. Without a roll, Student Report shows the class list.
         </p>
       </div>
 

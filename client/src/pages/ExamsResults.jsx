@@ -224,11 +224,15 @@ export default function ExamsResults() {
   return (
     <PageLayout
       title="Exams & Results"
-      subtitle="Marks entry for exams created from Date Sheet. Use Enter Marks on each subject row."
+      subtitle="Exams come from Date Sheet → Save. Open Enter Marks on each subject row (one subject = one row)."
       action={
-        <button type="button" onClick={() => openModal(null)} className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>
-          <Plus size={16} /> Manual exam
-        </button>
+        <a
+          href="/date-sheet-generator"
+          className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-white text-sm font-bold"
+          style={{ background: '#0284c7' }}
+        >
+          Open Date Sheet
+        </a>
       }
     >
       {error && (
@@ -296,7 +300,7 @@ export default function ExamsResults() {
       </div>
 
       <p className="mt-4 text-xs text-slate-500">
-        Tip: Create exams in Date Sheet, then Save to sync them here. Each subject is one row — use Enter Marks for that class. Result Card loads marks by roll number. Use commas (e.g. Eng, Urdu, Maths) to create one row per subject. Rows already on the list are not duplicated.
+        Tip: Create the exam schedule in <strong>Date Sheet</strong>, then Save — each subject becomes one row here. Use <strong>Enter Marks</strong> on that row for the whole class. Result Card loads marks by roll number.
       </p>
 
       {isModalOpen && (
