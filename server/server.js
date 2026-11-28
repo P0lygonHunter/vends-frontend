@@ -54,14 +54,22 @@ app.use((req, res, next) => {
 });
 
 // Middleware — CORS before DB/auth
-const ALLOWED_ORIGINS = [
+// ALLOWED_ORIGINS env: comma-separated list, e.g. https://app.example.com,https://www.example.com
+const DEFAULT_ORIGINS = [
   'https://vends-frontend.vercel.app',
   'http://localhost:5173',
   'http://localhost:3000',
 ];
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const effectiveOrigins = ALLOWED_ORIGINS.length > 0 ? ALLOWED_ORIGINS : DEFAULT_ORIGINS;
+
 function isAllowedOrigin(origin) {
   if (!origin) return true;
-  if (ALLOWED_ORIGINS.includes(origin)) return true;
+  if (effectiveOrigins.includes(origin)) return true;
+  // Allow Vercel preview / production subdomains of the old testing app
   if (/^https:\/\/vends-frontend[\w-]*\.vercel\.app$/.test(origin)) return true;
   return false;
 }
