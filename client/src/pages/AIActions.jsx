@@ -190,12 +190,20 @@ export default function AIActions() {
           ].filter(Boolean).join('\n')
 
           const nameToken = name.toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
+          const fatherToken = String(st.fatherName || st.parentName || st.guardianName || data.fatherName || '')
+            .toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
+          const phones = [st.phone, st.parentPhone, st.fatherPhone, st.guardianPhone, data.parentPhone]
+            .filter(Boolean).map((p) => String(p).replace(/\D/g, '')).filter((p) => p.length >= 7)
           const match = contacts.find((c) => {
             const cName = (c.name || '').toLowerCase()
             const preview = (c.lastMessagePreview || '').toLowerCase()
-            if (st._id && (String(c.studentId || '') === String(st._id) || String(c.linkedStudentId || '') === String(st._id))) return true
+            const cPhone = String(c.phone || '').replace(/\D/g, '')
+            const linkedIds = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : []), ...(Array.isArray(c.linkedStudentIds) ? c.linkedStudentIds : [])].map(String)
+            if (st._id && linkedIds.includes(String(st._id))) return true
+            if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true
+            if (fatherToken && fatherToken.length > 2 && cName.includes(fatherToken)) return true
             if (nameToken && nameToken.length > 2 && (cName.includes(nameToken) || preview.includes(nameToken))) return true
-            if (roll && (cName.includes(roll) || preview.includes(roll))) return true
+            if (roll && (cName.includes(String(roll).toLowerCase()) || preview.includes(String(roll).toLowerCase()) || String(c.rollNumber || '') === String(roll))) return true
             return false
           })
           if (!match) { failed += 1; continue }
@@ -417,7 +425,7 @@ export default function AIActions() {
               className="text-sm px-3 py-2 rounded-xl border min-w-[140px]"
               style={{ borderColor: '#e2e8f0' }}
             />
-            <button type="button" disabled={resultBusy || !resultRoll.trim()} onClick={loadResultPreview} className="px-4 py-2 rounded-xl text-sm font-bold border" style={{ borderColor: '#0284c7', color: '#0284c7', background: '#fff' }}>
+            <button type="button" disabled={resultBusy || !resultRoll.trim()} onClick={loadResultPreview} className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50" style={{ background: '#0ea5e9' }}>
               {resultBusy ? 'Loading…' : 'Load result'}
             </button>
             <select value={resultClassId} onChange={(e) => setResultClassId(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[180px]" style={{ borderColor: '#e2e8f0' }}>

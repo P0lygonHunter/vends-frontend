@@ -188,49 +188,55 @@ export default function ChatWindow({
           <p className="text-center text-sm text-slate-500 mt-8">{emptyText}</p>
         )}
         {messages.map((m) => {
-          const mine = (m.senderType || '') === myRole || m.senderType === me
-          const colors = bubbleColors[m.senderType] || bubbleColors.admin
+          const stype = String(m.senderType || '').toLowerCase()
+          const role = String(myRole || me || 'admin').toLowerCase()
+          const mine = stype === role || stype === String(me || '').toLowerCase()
+          const colors = bubbleColors[stype] || (mine ? bubbleColors[role] : null) || bubbleColors.admin
           const quote = m.replyTo && (m.replyTo.text || m.replyTo.mediaType !== 'none') ? m.replyTo : null
           return (
             <div
               key={m._id || `${m.createdAt}-${m.text}`}
-              className={`flex ${mine ? 'justify-end' : 'justify-start'} group`}
+              className={`w-full flex ${mine ? 'justify-end' : 'justify-start'} mb-1 group`}
             >
-              <div
-                className="max-w-[80%] rounded-2xl px-3 py-2 shadow-sm"
-                style={{
-                  background: colors.bg,
-                  color: colors.text,
-                }}
-              >
-                {quote && (
-                  <div className="mb-1.5 px-2 py-1 rounded-lg text-xs border-l-4" style={{ borderColor: '#0284c7', background: 'rgba(0,0,0,0.06)' }}>
-                    <div className="truncate">{quote.text || (quote.mediaType === 'image' ? '📷 Photo' : '')}</div>
+              <div className="relative max-w-[78%] min-w-[48px]">
+                <div
+                  className="rounded-2xl px-3 py-2 shadow-sm"
+                  style={{
+                    background: colors.bg,
+                    color: colors.text,
+                    borderTopRightRadius: mine ? 6 : 16,
+                    borderTopLeftRadius: mine ? 16 : 6,
+                  }}
+                >
+                  {quote && (
+                    <div className="mb-1.5 px-2 py-1 rounded-lg text-xs border-l-4" style={{ borderColor: '#0284c7', background: 'rgba(0,0,0,0.06)' }}>
+                      <div className="truncate">{quote.text || (quote.mediaType === 'image' ? '📷 Photo' : '')}</div>
+                    </div>
+                  )}
+                  {m.mediaType === 'image' && m.mediaData && (
+                    <button type="button" className="block w-full text-left" onClick={() => setLightbox(m.mediaData)}>
+                      <img src={m.mediaData} alt="" className="rounded-lg max-h-48 object-cover" />
+                    </button>
+                  )}
+                  {m.mediaType === 'audio' && m.mediaData && (
+                    <audio controls src={m.mediaData} className="max-w-full mt-1" />
+                  )}
+                  {m.text && m.text !== '📷 Photo' && m.text !== '🎤 Voice note' && (
+                    <div className="whitespace-pre-wrap break-words text-[14.5px] leading-snug">{m.text}</div>
+                  )}
+                  <div className={`text-[10px] mt-1 flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`} style={{ opacity: 0.7 }}>
+                    {m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                   </div>
-                )}
-                {m.mediaType === 'image' && m.mediaData && (
-                  <button type="button" className="block w-full text-left" onClick={() => setLightbox(m.mediaData)}>
-                    <img src={m.mediaData} alt="" className="rounded-lg max-h-48 object-cover" />
-                  </button>
-                )}
-                {m.mediaType === 'audio' && m.mediaData && (
-                  <audio controls src={m.mediaData} className="max-w-full mt-1" />
-                )}
-                {m.text && m.text !== '📷 Photo' && m.text !== '🎤 Voice note' && (
-                  <div className="whitespace-pre-wrap break-words mt-1">{m.text}</div>
-                )}
-                <div className={`text-[10px] mt-1 flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`} style={{ opacity: 0.7 }}>
-                  {m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                 </div>
+                <button
+                  type="button"
+                  className={`absolute top-1 ${mine ? 'left-0 -translate-x-full' : 'right-0 translate-x-full'} opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-sky-600`}
+                  onClick={() => setReplyTo(m)}
+                  title="Reply"
+                >
+                  <Reply size={14} />
+                </button>
               </div>
-              <button
-                type="button"
-                className="opacity-0 group-hover:opacity-100 self-center p-1 text-slate-400 hover:text-sky-600 ml-0.5"
-                onClick={() => setReplyTo(m)}
-                title="Reply"
-              >
-                <Reply size={14} />
-              </button>
             </div>
           )
         })}

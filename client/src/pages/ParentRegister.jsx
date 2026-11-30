@@ -56,8 +56,11 @@ export default function ParentRegister() {
       const res = await axios.post(`${API_BASE_URL}/parent/register`, { ...form, schoolId })
       localStorage.setItem('parentAuthToken', res.data.token)
       localStorage.setItem('parentSchoolId', schoolId)
+      localStorage.setItem('lastCommunitySchoolId', schoolId)
+      localStorage.setItem('seCommunitySchoolId', schoolId)
       localStorage.setItem('parentName', res.data.parent.name)
       localStorage.setItem('parentPhoto', res.data.parent.photo || '')
+      try { setPwaEntry('parent', schoolId) } catch (_) {}
       navigate('/parent/dashboard')
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed')

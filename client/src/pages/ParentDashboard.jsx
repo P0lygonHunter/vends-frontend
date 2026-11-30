@@ -77,11 +77,21 @@ export default function ParentDashboard() {
       const { data } = await axios.get(`${API_BASE_URL}/parent/me/children`)
       setChildren(data)
     } catch (err) {
+      if (err?.response?.status === 401) {
+        localStorage.removeItem('parentAuthToken')
+        const sid =
+          localStorage.getItem('parentSchoolId') ||
+          localStorage.getItem('lastCommunitySchoolId') ||
+          localStorage.getItem('seCommunitySchoolId') ||
+          ''
+        navigate(sid ? `/community/${sid}/login?role=parent` : '/open', { replace: true })
+        return
+      }
       setError(friendlyPortalError(err, 'Unable to load your children.'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [navigate])
 
   const loadNotifications = useCallback(async () => {
     try {

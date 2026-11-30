@@ -48,6 +48,7 @@ export default function CommunityLogin() {
         localStorage.setItem('seCommunitySchoolId', schoolId)
         localStorage.setItem('parentName', account.name || 'Parent')
         localStorage.setItem('parentPhoto', account.photo || '')
+        try { setPwaEntry('parent', schoolId) } catch (_) {}
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
         navigate('/parent/dashboard')
       } else {
