@@ -112,10 +112,44 @@ export default function ParentDashboard() {
   useEffect(() => { schedulePushPrompt('parent') }, [])
   const unreadCount = notifications.filter(n => !n.read).length
 
+  const lastMsgIdRef = useRef(null)
   const loadConversation = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API_BASE_URL}/parent/conversation`)
-      setChatMessages(data.messages)
+      const list = Array.isArray(data.messages) ? data.messages : []
+      const last = list[list.length - 1]
+      const lastId = last?._id || (last ? `${last.createdAt}-${last.text}` : null)
+      if (
+        lastId &&
+        lastMsgIdRef.current &&
+        lastId !== lastMsgIdRef.current &&
+        String(last?.senderType || '').toLowerCase() === 'admin'
+      ) {
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+            new Notification('SE Community', {
+              body: (last.text || 'New message from school').slice(0, 120),
+              icon: '/pwa-icon-192.png',
+              tag: 'se-chat-poll',
+              renotify: true,
+              silent: false,
+            })
+          }
+        } catch (_) {}
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)()
+          const o = ctx.createOscillator()
+          const g = ctx.createGain()
+          o.connect(g)
+          g.connect(ctx.destination)
+          o.frequency.value = 920
+          g.gain.value = 0.06
+          o.start()
+          setTimeout(() => { try { o.stop(); ctx.close() } catch (_) {} }, 160)
+        } catch (_) {}
+      }
+      if (lastId) lastMsgIdRef.current = lastId
+      setChatMessages(list)
     } catch { /* silent — polling */ }
   }, [])
 

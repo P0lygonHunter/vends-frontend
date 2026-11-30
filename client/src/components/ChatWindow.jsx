@@ -189,9 +189,10 @@ export default function ChatWindow({
         )}
         {messages.map((m) => {
           const stype = String(m.senderType || '').toLowerCase()
-          const role = String(myRole || me || 'admin').toLowerCase()
-          const mine = stype === role || stype === String(me || '').toLowerCase()
-          const colors = bubbleColors[stype] || (mine ? bubbleColors[role] : null) || bubbleColors.admin
+          // Only compare against active role — never OR with default "admin" (broke parent app: all bubbles on right)
+          const role = String(mySenderType || myRole || me || 'admin').toLowerCase()
+          const mine = stype === role
+          const colors = bubbleColors[stype] || (mine ? (bubbleColors[role] || bubbleColors.parent) : bubbleColors.admin)
           const quote = m.replyTo && (m.replyTo.text || m.replyTo.mediaType !== 'none') ? m.replyTo : null
           return (
             <div

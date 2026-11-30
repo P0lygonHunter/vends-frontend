@@ -4,11 +4,6 @@ import { isFirebaseConfigured, requestFcmToken, listenForegroundMessages } from 
 
 function attachForegroundListener() {
   listenForegroundMessages((payload) => {
-    // If user is actively in the app/tab, skip system tray (chat already polls/updates).
-    // Tray only when backgrounded — avoids delayed "ghost" notifications after closing.
-    try {
-      if (typeof document !== 'undefined' && !document.hidden) return
-    } catch (_) {}
     const title = payload.notification?.title || payload.data?.title || 'SE Community'
     const body = payload.notification?.body || payload.data?.body || 'New message'
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -16,14 +11,28 @@ function attachForegroundListener() {
         const tag = payload.data?.conversationId
           ? `se-chat-${payload.data.conversationId}`
           : (payload.data?.tag || 'se-community')
+        // Always show tray + sound so parents hear school messages (app open or background)
         new Notification(title, {
           body,
           icon: '/pwa-icon-192.png',
           tag,
           renotify: true,
+          silent: false,
         })
       } catch (_) {}
-      }
+    }
+    try {
+      // Short beep if browser blocks OS sound on some devices
+      const ctx = new (window.AudioContext || window.webkitAudioContext)()
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.connect(g)
+      g.connect(ctx.destination)
+      o.frequency.value = 880
+      g.gain.value = 0.05
+      o.start()
+      setTimeout(() => { try { o.stop(); ctx.close() } catch (_) {} }, 180)
+    } catch (_) {}
   })
 }
 

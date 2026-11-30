@@ -42,6 +42,7 @@ export default function AIActions() {
   const [resultBusy, setResultBusy] = useState(false)
   const [resultMsg, setResultMsg] = useState('')
   const [resultPreview, setResultPreview] = useState(null)
+  const [resultSendLog, setResultSendLog] = useState([])
   const focusHint =
     focus === 'fee'
       ? 'Opened from Insights: Generate (templates) for fee reminders, then Approve & send.'
@@ -220,6 +221,21 @@ export default function AIActions() {
         }
       }
       setResultMsg(`Results sent: ${sent}. Failed / no parent match: ${failed}. (Text only — PDF after R2.)`)
+      if (sent > 0) {
+        setResultSendLog((prev) => [
+          {
+            id: `local-${Date.now()}`,
+            at: new Date().toISOString(),
+            summary: resultRoll.trim()
+              ? `Result text sent for roll ${resultRoll.trim()}${resultPreview?.name ? ` (${resultPreview.name})` : ''}`
+              : `Result text bulk-sent (${sent} parent match${sent > 1 ? 'es' : ''})`,
+            sent,
+            failed,
+            status: 'sent',
+          },
+          ...prev,
+        ].slice(0, 50))
+      }
       setTypeFilter('result_card')
       setStatus('all')
     } catch (err) {
@@ -500,10 +516,28 @@ export default function AIActions() {
         <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: '#e2e8f0' }}>
           {loading ? <div className="p-8 text-center text-slate-500">Loading…</div>
             : visibleActions.length === 0 ? (
-              <div className="p-8 text-center text-slate-500">
-                {actions.length === 0
-                  ? 'No drafts yet. Use the buttons above: Fee, Absence, Weekly, or Monthly.'
-                  : `No ${TYPE_TABS.find((x) => x.key === typeFilter)?.label || 'items'} in this filter. Switch type tab or generate that report.`}
+              <div className="p-6">
+                {typeFilter === 'result_card' && resultSendLog.length > 0 ? (
+                  <ul className="space-y-2">
+                    {resultSendLog.map((row) => (
+                      <li key={row.id} className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl border bg-emerald-50" style={{ borderColor: '#a7f3d0' }}>
+                        <div>
+                          <div className="text-sm font-semibold text-emerald-900">{row.summary}</div>
+                          <div className="text-xs text-emerald-700 mt-0.5">
+                            Sent {row.sent} · Failed {row.failed || 0} · {row.at ? new Date(row.at).toLocaleString() : ''}
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-600 text-white shrink-0">SENT</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="p-4 text-center text-slate-500">
+                    {actions.length === 0
+                      ? 'No drafts yet. Use the buttons above: Fee, Absence, Weekly, or Monthly.'
+                      : `No ${TYPE_TABS.find((x) => x.key === typeFilter)?.label || 'items'} in this filter. Switch type tab or generate that report.`}
+                  </div>
+                )}
               </div>
             ) : (
               <ul className="divide-y">
