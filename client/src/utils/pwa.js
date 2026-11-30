@@ -42,10 +42,12 @@ export function applyPwaManifest(schoolId = '', role = '') {
   let id = '/open'
 
   if ((r === 'parent' || r === 'teacher') && sid) {
-    start_url = `/community/${encodeURIComponent(sid)}/login?role=${r}&source=pwa`
+    // Open dashboard when installed — ParentRoute/TeacherRoute send to login only if no token.
+    // (Old start_url was login page → every open looked like "logged out".)
+    start_url = r === 'parent' ? '/parent/dashboard?source=pwa' : '/teacher/dashboard?source=pwa'
     name = r === 'teacher' ? 'SE Community (Teachers)' : 'SE Community (Parents)'
     short_name = 'SE Community'
-    id = `/community/${sid}`
+    id = `/community/${sid}/${r}`
   } else if (r === 'admin') {
     start_url = '/open?source=pwa&role=admin'
     name = 'Synapse EduCore'

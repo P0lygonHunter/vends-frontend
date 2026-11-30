@@ -6,6 +6,7 @@ import { applyPwaManifest } from '../utils/pwa'
 import axios from 'axios'
 import API_BASE_URL from '../config/api'
 import { setPwaEntry } from '../utils/pwaEntry'
+import { schedulePushPrompt } from '../services/pushNotifications'
 
 export default function ParentRegister() {
   const { schoolId } = useParams()
@@ -17,6 +18,11 @@ export default function ParentRegister() {
       applyPwaManifest(schoolId, 'parent')
     } catch (_) {}
   }, [schoolId])
+  useEffect(() => {
+    if (localStorage.getItem('parentAuthToken')) {
+      navigate('/parent/dashboard', { replace: true })
+    }
+  }, [navigate])
   const [step, setStep] = useState(1) // 1 = roll+phone check, 2 = name (if new) + password
   const [checking, setChecking] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -61,6 +67,7 @@ export default function ParentRegister() {
       localStorage.setItem('parentName', res.data.parent.name)
       localStorage.setItem('parentPhoto', res.data.parent.photo || '')
       try { setPwaEntry('parent', schoolId) } catch (_) {}
+      schedulePushPrompt('parent', 500)
       navigate('/parent/dashboard')
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed')

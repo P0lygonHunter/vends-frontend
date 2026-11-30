@@ -6,11 +6,24 @@ import API_BASE_URL from '../config/api'
 import { setPwaEntry, getPwaEntry } from '../utils/pwaEntry'
 import { applyPwaManifest } from '../utils/pwa'
 import PwaInstallBanner from '../components/PwaInstallBanner'
+import { schedulePushPrompt } from '../services/pushNotifications'
 
 export default function CommunityLogin() {
   const { schoolId } = useParams()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  // Already signed in → stay signed in (PWA reopen must not force login)
+  useEffect(() => {
+    const roleQ = (searchParams.get('role') || '').toLowerCase()
+    if (localStorage.getItem('parentAuthToken') && (roleQ === 'parent' || !roleQ)) {
+      navigate('/parent/dashboard', { replace: true })
+      return
+    }
+    if (localStorage.getItem('teacherAuthToken') && (roleQ === 'teacher' || !roleQ)) {
+      navigate('/teacher/dashboard', { replace: true })
+    }
+  }, [navigate, searchParams])
+
   const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -50,6 +63,7 @@ export default function CommunityLogin() {
         localStorage.setItem('parentPhoto', account.photo || '')
         try { setPwaEntry('parent', schoolId) } catch (_) {}
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+        schedulePushPrompt('parent', 500)
         navigate('/parent/dashboard')
       } else {
         localStorage.setItem('teacherAuthToken', token)
@@ -59,6 +73,7 @@ export default function CommunityLogin() {
         localStorage.setItem('teacherName', account.name || 'Teacher')
         localStorage.setItem('teacherPhoto', account.photo || '')
         axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+        schedulePushPrompt('teacher', 500)
         navigate('/teacher/dashboard')
       }
     } catch (err) {
