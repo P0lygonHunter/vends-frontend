@@ -233,28 +233,81 @@ export default function DateSheetGenerator() {
       alert('Saved locally: ' + entry.name + (validRows.length ? '' : '\n(No exam rows to sync — add date + subject.)'))
       return
     }
+    setMeta((m) => ({ ...m, examSeries: name.trim() }))
     try {
-      const { data } = await axios.post(`${API_BASE_URL}/exams/from-datesheet`, {
-        schoolId,
-        // Prefer the saved sheet name so each date sheet appears as its own exam set in Exams & Results
-        examSeries: name.trim() || meta.examSeries || 'Exams',
-        type: 'Term',
-        rows: validRows.map((r) => ({
-          subject: String(r.subject || '').trim(),
-          className: String(r.className || '').trim(),
-          date: r.date,
-          marks: r.marks,
-        })),
-      })
+      let created = 0
+      let skipped = 0
+      let unmatched = []
+      try {
+        const { data } = await axios.post(`${API_BASE_URL}/exams/from-datesheet`, {
+          schoolId,
+          examSeries: name.trim(),
+          type: 'Term',
+          rows: validRows.map((r) => ({
+            subject: String(r.subject || '').trim(),
+            className: String(r.className || '').trim(),
+            date: r.date,
+            marks: r.marks,
+          })),
+        })
+        created = Number(data.created || 0)
+        skipped = Number(data.skipped || 0)
+        unmatched = data.unmatchedClasses || []
+      } catch (_) {}
+
+      // Ensure each saved sheet name becomes its own exam set in Exams & Results
+      if (created === 0) {
+        let classList = []
+        try {
+          const cr = await axios.get(`${API_BASE_URL}/classes/${schoolId}`)
+          classList = Array.isArray(cr.data) ? cr.data : (cr.data?.classes || [])
+        } catch (_) {}
+        const resolveClassId = (cname) => {
+          const n = String(cname || '').toLowerCase().trim()
+          const hit = classList.find((c) => {
+            const cn = String(c.name || '').toLowerCase()
+            return cn === n || (n && cn.includes(n)) || (cn && n.includes(cn))
+          })
+          return hit?._id || null
+        }
+        let yearId = ''
+        try {
+          const yr = await axios.get(`${API_BASE_URL}/academic-years/${schoolId}`)
+          const years = Array.isArray(yr.data) ? yr.data : []
+          yearId = (years.find((y) => y.isCurrent) || years[0] || {})._id || ''
+        } catch (_) {}
+        for (const r of validRows) {
+          const classSectionId = resolveClassId(r.className)
+          if (!classSectionId) {
+            if (r.className && !unmatched.includes(r.className)) unmatched.push(String(r.className))
+            continue
+          }
+          try {
+            await axios.post(`${API_BASE_URL}/exams`, {
+              schoolId,
+              name: name.trim(),
+              subject: String(r.subject || '').trim(),
+              classSectionId,
+              academicYearId: yearId || undefined,
+              type: 'Term',
+              maximumMarks: Number(r.marks) || 100,
+              passMarks: Math.round((Number(r.marks) || 100) * 0.33),
+              startDate: r.date,
+              endDate: r.date,
+            })
+            created += 1
+          } catch {
+            skipped += 1
+          }
+        }
+      }
+
       const parts = [`Saved: ${entry.name}`]
-      parts.push(`Exams module: ${data.created || 0} new, ${data.skipped || 0} already listed`)
-      if (data.unmatchedClasses?.length) {
-        parts.push(`Classes not found (create in Classes first): ${data.unmatchedClasses.join(', ')}`)
+      parts.push(`Exams module: ${created} created, ${skipped} skipped`)
+      if (unmatched.length) {
+        parts.push(`Classes not found (create in Classes first): ${unmatched.join(', ')}`)
       }
-      if (data.failedRows?.length) {
-        parts.push(`Failed: ${data.failedRows.slice(0, 3).map((f) => f.subject + ' — ' + f.error).join('; ')}`)
-      }
-      parts.push('Open Exams & Results → Enter Marks on each subject row.')
+      parts.push('Open Exams & Results — each date sheet name appears as its own exam title.')
       alert(parts.join('\n'))
     } catch (err) {
       alert(
@@ -280,49 +333,6 @@ export default function DateSheetGenerator() {
     if (typeof s.skipSunday === 'boolean') setSkipSunday(s.skipSunday)
   }
   
-  const sendSheetToParents = () => {
-    const list = (rows || []).filter((r) => String(r.subject || '').trim() && String(r.date || '').trim())
-    if (!list.length) {
-      alert('Add at least one exam entry (date + subject) before sending.')
-      return
-    }
-    const byClass = {}
-    list.forEach((r) => {
-      const c = String(r.className || 'Class').trim() || 'Class'
-      if (!byClass[c]) byClass[c] = []
-      byClass[c].push(r)
-    })
-    const classNames = Object.keys(byClass)
-    const lines = [
-      'Assalam o alaikum dear parents,',
-      '',
-      `Date sheet — ${meta.schoolName || 'School'}: ${meta.examSeries || 'Exams'}.`,
-      meta.subtitle ? String(meta.subtitle) : '',
-      '',
-    ]
-    classNames.forEach((c) => {
-      lines.push(`Class: ${c}`)
-      byClass[c]
-        .slice()
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-        .forEach((r) => {
-          lines.push(
-            `• ${r.date || '—'} (${r.day || ''}) ${r.session || ''} — ${r.subject} @ ${r.time || 'TBA'}${r.marks ? ` · ${r.marks} marks` : ''}`
-          )
-        })
-      lines.push('')
-    })
-    lines.push('Please prepare your child according to this schedule.')
-    lines.push('— School Admin (Synapse EduCore)')
-    const text = lines.filter((x) => x !== '').join('\n')
-    try {
-      sessionStorage.setItem('sePrefillMessage', text)
-      sessionStorage.setItem('sePrefillPhone', '')
-      sessionStorage.setItem('sePrefillStudentName', '')
-      sessionStorage.setItem('seBulkClassHint', classNames.join(', '))
-    } catch (_) {}
-    window.location.href = '/communication-center'
-  }
 
   const printSheet = () => window.print()
 
@@ -389,7 +399,7 @@ export default function DateSheetGenerator() {
               Date Sheet Generator
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Build exam schedules by class and subject. Use Copy to fill the next day (Sundays can be skipped). Add a logo or watermark if needed.
+              Build exam schedules by class and subject. Use Copy to fill the next day (Sundays can be skipped). Save each sheet with a clear name — it will appear under AI Actions for sending to parents or teachers.
             </p>
           </div>
           <button

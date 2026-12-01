@@ -163,31 +163,81 @@ export default function AIActions() {
         setDsBusy(false)
         return
       }
-      let targetClasses = classNames
+
+      let targetClassNames = classNames
       if (dsClassFilter && dsClassFilter !== 'all') {
-        const cName = (classes.find((c) => c._id === dsClassFilter)?.name || '').toLowerCase()
-        targetClasses = classNames.filter((n) => n.toLowerCase() === cName || n.toLowerCase().includes(cName))
-        if (!targetClasses.length) targetClasses = classNames
+        const cName = (classes.find((c) => c._id === dsClassFilter)?.name || '').trim()
+        if (cName) {
+          const filtered = classNames.filter(
+            (n) => n.toLowerCase() === cName.toLowerCase() || n.toLowerCase().includes(cName.toLowerCase().split(' ')[0])
+          )
+          if (filtered.length) targetClassNames = filtered
+          else targetClassNames = [cName]
+        }
       }
 
       let sent = 0
       let failed = 0
+      const schoolId = localStorage.getItem('schoolId')
 
+      // Parents: match contacts by linked students in target classes (or all)
       if (dsAudience === 'parents' || dsAudience === 'both') {
+        let students = []
+        try {
+          const sr = await axios.get(`${API_BASE_URL}/students/${schoolId}`)
+          students = Array.isArray(sr.data) ? sr.data : (sr.data?.students || [])
+        } catch (_) {}
+        const classIds = new Set()
+        if (dsClassFilter && dsClassFilter !== 'all') {
+          classIds.add(String(dsClassFilter))
+        } else {
+          targetClassNames.forEach((tn) => {
+            const hit = classes.find((c) => {
+              const cn = String(c.name || '').toLowerCase()
+              const t = tn.toLowerCase()
+              return cn === t || cn.includes(t) || t.includes(cn)
+            })
+            if (hit?._id) classIds.add(String(hit._id))
+          })
+        }
+        const classStudents = students.filter((s) => {
+          const cid = String(s.classSectionId?._id || s.classSectionId || '')
+          if (classIds.size && cid) return classIds.has(cid)
+          if (!classIds.size) return true
+          const cname = String(s.classSectionId?.name || s.className || '').toLowerCase()
+          return targetClassNames.some((t) => cname.includes(t.toLowerCase().split(' ')[0]))
+        })
+
         const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
         const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-        // Send once per parent contact (school-wide for selected classes — match by class name in contact if available)
-        const targets = contacts.filter((c) => {
-          if (dsClassFilter === 'all') return true
-          const cName = (classes.find((x) => x._id === dsClassFilter)?.name || '').toLowerCase()
-          const blob = `${c.name || ''} ${c.lastMessagePreview || ''} ${c.className || ''}`.toLowerCase()
-          return !cName || blob.includes(cName.split(' ')[0] || cName)
-        })
-        for (const match of targets) {
+        const matched = new Set()
+        for (const st of classStudents) {
+          const phones = [st.phone, st.parentPhone, st.fatherPhone].filter(Boolean).map((p) => String(p).replace(/\D/g, ''))
+          const roll = String(st.rollNumber || '').toLowerCase()
+          const fname = String(st.fatherName || st.parentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
+          const sname = String(st.name || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
+          const contact = contacts.find((c) => {
+            const id = String(c.participantId || c._id || '')
+            if (matched.has(id)) return false
+            const cPhone = String(c.phone || '').replace(/\D/g, '')
+            const cName = (c.name || '').toLowerCase()
+            const preview = (c.lastMessagePreview || '').toLowerCase()
+            const linked = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : [])].map(String)
+            if (st._id && linked.includes(String(st._id))) return true
+            if (cPhone && phones.some((p) => p && (p.endsWith(cPhone) || cPhone.endsWith(p)))) return true
+            if (fname && fname.length > 2 && cName.includes(fname)) return true
+            if (roll && (cName.includes(roll) || preview.includes(roll))) return true
+            if (sname && sname.length > 2 && (cName.includes(sname) || preview.includes(sname))) return true
+            return false
+          })
+          if (!contact) { failed += 1; continue }
+          const pid = String(contact.participantId || contact._id || '')
+          if (matched.has(pid)) continue
+          matched.add(pid)
           try {
             const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-              participantType: match.participantType || 'parent',
-              participantId: match.participantId,
+              participantType: contact.participantType || 'parent',
+              participantId: contact.participantId,
             })
             const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
             if (!conversationId) { failed += 1; continue }
@@ -195,6 +245,23 @@ export default function AIActions() {
             sent += 1
           } catch {
             failed += 1
+          }
+        }
+        // Fallback: if no student-linked matches, send to all parent contacts when All classes
+        if (sent === 0 && dsClassFilter === 'all' && contacts.length) {
+          for (const contact of contacts) {
+            try {
+              const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
+                participantType: contact.participantType || 'parent',
+                participantId: contact.participantId,
+              })
+              const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
+              if (!conversationId) { failed += 1; continue }
+              await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: msg })
+              sent += 1
+            } catch {
+              failed += 1
+            }
           }
         }
       }
@@ -202,11 +269,12 @@ export default function AIActions() {
       if (dsAudience === 'teachers' || dsAudience === 'both') {
         const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'teacher' } })
         const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-        for (const match of contacts) {
+        const list = contacts.length ? contacts : teachers.map((t) => ({ participantType: 'teacher', participantId: t._id, name: t.name }))
+        for (const contact of list) {
           try {
             const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-              participantType: match.participantType || 'teacher',
-              participantId: match.participantId,
+              participantType: contact.participantType || 'teacher',
+              participantId: contact.participantId || contact._id,
             })
             const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
             if (!conversationId) { failed += 1; continue }
@@ -218,7 +286,7 @@ export default function AIActions() {
         }
       }
 
-      setDsMsg(`Date sheet "${sheet.name}" sent: ${sent} delivered, ${failed} failed.`)
+      setDsMsg(`Date sheet "${sheet.name}" sent successfully: ${sent} delivered, ${failed} failed.`)
       setTypeFilter('date_sheet')
     } catch (err) {
       setDsMsg(err.response?.data?.error || 'Failed to send date sheet')
@@ -366,7 +434,7 @@ export default function AIActions() {
             at: new Date().toISOString(),
             summary: resultRoll.trim()
               ? `Result text sent for roll ${resultRoll.trim()}${resultPreview?.name ? ` (${resultPreview.name})` : ''}`
-              : `Result text bulk-sent (${sent} parent match${sent > 1 ? 'es' : ''})`,
+              : `Result text sent (${sent} parent match${sent > 1 ? 'es' : ''})`,
             sent,
             failed,
             status: 'sent',
