@@ -177,9 +177,39 @@ function MessagesPanel() {
   const loadContacts = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: contactType } })
-      setContacts(Array.isArray(data) ? data : [])
+      let list = Array.isArray(data) ? data : (data?.contacts || [])
+      // Teachers tab: school Teachers module roster should appear even before portal register
+      if (contactType === 'teacher') {
+        const schoolId = localStorage.getItem('schoolId')
+        let roster = teachers
+        if (!roster?.length && schoolId) {
+          try {
+            const tr = await axios.get(`${API_BASE_URL}/teachers/${schoolId}`)
+            roster = Array.isArray(tr.data) ? tr.data : (tr.data?.teachers || [])
+          } catch (_) { roster = [] }
+        }
+        const byId = new Set(list.map((c) => String(c.participantId || c._id || '')))
+        const byPhone = new Set(list.map((c) => String(c.phone || '').replace(/\D/g, '')).filter(Boolean))
+        for (const t of roster || []) {
+          const tid = String(t._id || '')
+          const phone = String(t.phone || '').replace(/\D/g, '')
+          if (tid && byId.has(tid)) continue
+          if (phone && byPhone.has(phone)) continue
+          list.push({
+            participantType: 'teacher',
+            participantId: tid,
+            name: t.name || 'Teacher',
+            phone: t.phone || '',
+            photo: t.photo || '',
+            lastMessagePreview: t.subject ? `Subject: ${t.subject}` : 'School teacher',
+          })
+          if (tid) byId.add(tid)
+          if (phone) byPhone.add(phone)
+        }
+      }
+      setContacts(list)
     } catch { /* */ } finally { setLoading(false) }
-  }, [contactType])
+  }, [contactType, teachers])
 
   const loadMessages = useCallback(async (id) => {
     if (!id) return

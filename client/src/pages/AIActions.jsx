@@ -129,28 +129,43 @@ export default function AIActions() {
       if (!byClass[c]) byClass[c] = []
       byClass[c].push(r)
     })
+    const pad = (s, n) => {
+      const t = String(s ?? '')
+      return t.length >= n ? t.slice(0, n) : t + ' '.repeat(n - t.length)
+    }
     const lines = [
-      'Assalam o alaikum,',
+      'Assalam o alaikum dear parents / teachers,',
       '',
-      `Date sheet — ${meta.schoolName || 'School'}: ${meta.examSeries || sheet.name || 'Exams'}.`,
-      meta.subtitle ? String(meta.subtitle) : '',
+      '╔══════════════════════════════════╗',
+      `║  DATE SHEET — ${pad(meta.examSeries || sheet.name || 'Exams', 18)}║`,
+      `║  ${pad(meta.schoolName || 'School', 32)}║`,
+      '╚══════════════════════════════════╝',
       '',
     ]
     Object.keys(byClass).forEach((c) => {
-      lines.push(`Class: ${c}`)
+      lines.push(`▸ Class: ${c}`)
+      lines.push('┌────────────┬──────────┬─────────────┬──────────┐')
+      lines.push('│ Date       │ Day      │ Subject     │ Time     │')
+      lines.push('├────────────┼──────────┼─────────────┼──────────┤')
       byClass[c]
         .slice()
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
         .forEach((r) => {
-          lines.push(
-            `• ${r.date || '—'} (${r.day || ''}) ${r.session || ''} — ${r.subject} @ ${r.time || 'TBA'}${r.marks ? ` · ${r.marks} marks` : ''}`
-          )
+          const date = pad(r.date || '—', 10)
+          const day = pad((r.day || '').slice(0, 8) || '—', 8)
+          const sub = pad(r.subject || '—', 11)
+          const time = pad(r.time || 'TBA', 8)
+          lines.push(`│ ${date} │ ${day} │ ${sub} │ ${time} │`)
+          if (r.session || r.marks) {
+            lines.push(`│   ${pad(`${r.session || ''}${r.marks ? ` · ${r.marks} marks` : ''}`, 43)}│`)
+          }
         })
+      lines.push('└────────────┴──────────┴─────────────┴──────────┘')
       lines.push('')
     })
     lines.push('Please prepare according to this schedule.')
     lines.push('— School Admin (Synapse EduCore)')
-    return { text: lines.filter((x) => x !== '').join('\n'), classNames: Object.keys(byClass), rows }
+    return { text: lines.join('\n'), classNames: Object.keys(byClass), rows }
   }
 
   const sendDateSheet = async (sheet) => {
@@ -596,13 +611,13 @@ export default function AIActions() {
     <PageLayout title="AI Actions">
       <div className="max-w-6xl mx-auto">
         <p className="text-sm mb-4" style={{ color: '#64748b' }}>
-          Drafts from attendance and fees stay <strong>Pending</strong> until you approve them. Approved items are sent through SE Community chat. Scheduled jobs only create drafts — they never auto-send to parents.
+          Use the coloured buttons to <strong>generate drafts</strong> (fee, absence, weekly, monthly). Drafts stay <strong>Pending</strong> until you approve — then they send via SE Community chat. Scheduled jobs only create drafts; they never auto-send.
         </p>
         <div className="flex flex-wrap gap-2 mb-4">
           <button type="button" disabled={busy} onClick={() => generateFees(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>Generate fee drafts</button>
           <button type="button" disabled={busy} onClick={() => generateAbsences(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0ea5e9' }}>Generate absence drafts</button>
-          <button type="button" disabled={busy} onClick={weekly} className="px-4 py-2 rounded-xl text-sm font-bold" style={{ background: '#f1f5f9' }}>Weekly summaries</button>
-          <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold" style={{ background: '#f1f5f9' }}>Monthly attendance reports</button>
+          <button type="button" disabled={busy} onClick={weekly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#7c3aed' }}>Generate weekly summaries</button>
+          <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Generate monthly reports</button>
         </div>
         {usage && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
