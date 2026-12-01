@@ -236,7 +236,8 @@ export default function DateSheetGenerator() {
     try {
       const { data } = await axios.post(`${API_BASE_URL}/exams/from-datesheet`, {
         schoolId,
-        examSeries: meta.examSeries || name.trim(),
+        // Prefer the saved sheet name so each date sheet appears as its own exam set in Exams & Results
+        examSeries: name.trim() || meta.examSeries || 'Exams',
         type: 'Term',
         rows: validRows.map((r) => ({
           subject: String(r.subject || '').trim(),
@@ -388,7 +389,7 @@ export default function DateSheetGenerator() {
               Date Sheet Generator
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Standard / Premium. Copy row = next day (Sunday skipped). Optional logo + watermark.
+              Build exam schedules by class and subject. Use Copy to fill the next day (Sundays can be skipped). Add a logo or watermark if needed.
             </p>
           </div>
           <button
@@ -489,10 +490,9 @@ export default function DateSheetGenerator() {
             <div className="flex flex-col gap-2 mt-3">
               <button type="button" disabled={readOnly} onClick={saveNamedSheet} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>Save Date Sheet</button>
               <button type="button" onClick={loadNamedSheet} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0d9488' }}>Load Saved</button>
-              <button type="button" onClick={sendSheetToParents} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>Send to class parents (SE)</button>
               <button type="button" onClick={printSheet} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0f172a' }}>Print / Save PDF</button>
             </div>
-            <p className="text-xs text-slate-500 mt-3">Tip: use <strong>Copy</strong> on a row for the next subject — date jumps to next day (Sunday skipped if enabled).</p>
+            <p className="text-xs text-slate-500 mt-3">Tip: Use <strong>Copy</strong> on a row to add the next subject on the following day. Save each sheet with a clear name so it appears under AI Actions → Date Sheets.</p>
           </div>
         </div>
 

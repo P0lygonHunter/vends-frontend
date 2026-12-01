@@ -15,6 +15,7 @@ const TYPE_TABS = [
   { key: 'teacher_message', label: 'Teacher messages' },
   { key: 'event_notice', label: 'Events' },
   { key: 'result_card', label: 'Results' },
+  { key: 'date_sheet', label: 'Date Sheets' },
 ]
 
 export default function AIActions() {
@@ -43,6 +44,12 @@ export default function AIActions() {
   const [resultMsg, setResultMsg] = useState('')
   const [resultPreview, setResultPreview] = useState(null)
   const [resultSendLog, setResultSendLog] = useState([])
+  const [dateSheetsList, setDateSheetsList] = useState([])
+  const [dsBusy, setDsBusy] = useState(false)
+  const [dsMsg, setDsMsg] = useState('')
+  const [dsPreviewId, setDsPreviewId] = useState(null)
+  const [dsAudience, setDsAudience] = useState('parents') // parents | teachers | both
+  const [dsClassFilter, setDsClassFilter] = useState('all')
   const focusHint =
     focus === 'fee'
       ? 'Opened from Insights: Generate (templates) for fee reminders, then Approve & send.'
@@ -87,7 +94,138 @@ export default function AIActions() {
     axios.get(`${API_BASE_URL}/classes/${sid}`).then((r) => {
       setClasses(Array.isArray(r.data) ? r.data : r.data?.classes || [])
     }).catch(() => setClasses([]))
+    try {
+      const raw = JSON.parse(localStorage.getItem('se_datesheet_named') || '[]')
+      setDateSheetsList(Array.isArray(raw) ? raw : [])
+    } catch {
+      setDateSheetsList([])
+    }
   }, [])
+
+  const refreshDateSheets = () => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('se_datesheet_named') || '[]')
+      setDateSheetsList(Array.isArray(raw) ? raw : [])
+    } catch {
+      setDateSheetsList([])
+    }
+  }
+
+  const deleteDateSheet = (id) => {
+    if (!window.confirm('Delete this saved date sheet?')) return
+    const next = dateSheetsList.filter((x) => String(x.id) !== String(id))
+    localStorage.setItem('se_datesheet_named', JSON.stringify(next))
+    setDateSheetsList(next)
+    setDsMsg('Date sheet deleted.')
+    if (String(dsPreviewId) === String(id)) setDsPreviewId(null)
+  }
+
+  const buildDateSheetText = (sheet) => {
+    const meta = sheet.meta || {}
+    const rows = (sheet.rows || []).filter((r) => String(r.subject || '').trim() && String(r.date || '').trim())
+    const byClass = {}
+    rows.forEach((r) => {
+      const c = String(r.className || 'Class').trim() || 'Class'
+      if (!byClass[c]) byClass[c] = []
+      byClass[c].push(r)
+    })
+    const lines = [
+      'Assalam o alaikum,',
+      '',
+      `Date sheet — ${meta.schoolName || 'School'}: ${meta.examSeries || sheet.name || 'Exams'}.`,
+      meta.subtitle ? String(meta.subtitle) : '',
+      '',
+    ]
+    Object.keys(byClass).forEach((c) => {
+      lines.push(`Class: ${c}`)
+      byClass[c]
+        .slice()
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+        .forEach((r) => {
+          lines.push(
+            `• ${r.date || '—'} (${r.day || ''}) ${r.session || ''} — ${r.subject} @ ${r.time || 'TBA'}${r.marks ? ` · ${r.marks} marks` : ''}`
+          )
+        })
+      lines.push('')
+    })
+    lines.push('Please prepare according to this schedule.')
+    lines.push('— School Admin (Synapse EduCore)')
+    return { text: lines.filter((x) => x !== '').join('\n'), classNames: Object.keys(byClass), rows }
+  }
+
+  const sendDateSheet = async (sheet) => {
+    setDsBusy(true)
+    setDsMsg('')
+    try {
+      const { text: msg, classNames } = buildDateSheetText(sheet)
+      if (!classNames.length) {
+        setDsMsg('This sheet has no exam rows to send.')
+        setDsBusy(false)
+        return
+      }
+      let targetClasses = classNames
+      if (dsClassFilter && dsClassFilter !== 'all') {
+        const cName = (classes.find((c) => c._id === dsClassFilter)?.name || '').toLowerCase()
+        targetClasses = classNames.filter((n) => n.toLowerCase() === cName || n.toLowerCase().includes(cName))
+        if (!targetClasses.length) targetClasses = classNames
+      }
+
+      let sent = 0
+      let failed = 0
+
+      if (dsAudience === 'parents' || dsAudience === 'both') {
+        const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
+        const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
+        // Send once per parent contact (school-wide for selected classes — match by class name in contact if available)
+        const targets = contacts.filter((c) => {
+          if (dsClassFilter === 'all') return true
+          const cName = (classes.find((x) => x._id === dsClassFilter)?.name || '').toLowerCase()
+          const blob = `${c.name || ''} ${c.lastMessagePreview || ''} ${c.className || ''}`.toLowerCase()
+          return !cName || blob.includes(cName.split(' ')[0] || cName)
+        })
+        for (const match of targets) {
+          try {
+            const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
+              participantType: match.participantType || 'parent',
+              participantId: match.participantId,
+            })
+            const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
+            if (!conversationId) { failed += 1; continue }
+            await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: msg })
+            sent += 1
+          } catch {
+            failed += 1
+          }
+        }
+      }
+
+      if (dsAudience === 'teachers' || dsAudience === 'both') {
+        const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'teacher' } })
+        const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
+        for (const match of contacts) {
+          try {
+            const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
+              participantType: match.participantType || 'teacher',
+              participantId: match.participantId,
+            })
+            const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
+            if (!conversationId) { failed += 1; continue }
+            await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: msg })
+            sent += 1
+          } catch {
+            failed += 1
+          }
+        }
+      }
+
+      setDsMsg(`Date sheet "${sheet.name}" sent: ${sent} delivered, ${failed} failed.`)
+      setTypeFilter('date_sheet')
+    } catch (err) {
+      setDsMsg(err.response?.data?.error || 'Failed to send date sheet')
+    } finally {
+      setDsBusy(false)
+    }
+  }
 
   const loadResultPreview = async () => {
     const schoolId = localStorage.getItem('schoolId')
@@ -431,7 +569,7 @@ export default function AIActions() {
         <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
           <h2 className="font-bold text-sm mb-2">Results → send to parents (SE)</h2>
           <p className="text-xs text-slate-500 mb-3">
-            1) Enter roll and click <strong>Load result</strong> to preview. 2) Then <strong>Auto-send</strong> to the linked parent. Or choose a class / All classes to bulk-send (text only for now).
+            1) Enter roll and click <strong>Load result</strong> to preview. 2) Then <strong>Auto-send</strong> to the linked parent. Or choose a class / All classes to send to every linked parent (text only for now).
           </p>
           <div className="flex flex-wrap gap-2 items-center">
             <input
@@ -445,7 +583,7 @@ export default function AIActions() {
               {resultBusy ? 'Loading…' : 'Load result'}
             </button>
             <select value={resultClassId} onChange={(e) => setResultClassId(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[180px]" style={{ borderColor: '#e2e8f0' }}>
-              <option value="">Select class (bulk)…</option>
+              <option value="">Select class…</option>
               <option value="all">All classes</option>
               {classes.map((c) => (
                 <option key={c._id} value={c._id}>{c.name || 'Class'}</option>
@@ -474,6 +612,68 @@ export default function AIActions() {
               </ul>
               <div className="mt-2 font-semibold">Total: {resultPreview.obtained}/{resultPreview.total} · {resultPreview.pct}%</div>
             </div>
+          )}
+        </div>
+
+        <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h2 className="font-bold text-sm">Date Sheets → send (SE)</h2>
+            <button type="button" onClick={refreshDateSheets} className="text-xs font-semibold px-3 py-1.5 rounded-lg border" style={{ borderColor: '#e2e8f0' }}>Refresh list</button>
+          </div>
+          <p className="text-xs text-slate-500 mb-3">
+            Saved sheets from Date Sheet Generator appear here. Preview, delete, or send to parents and/or teachers in one click.
+          </p>
+          <div className="flex flex-wrap gap-2 items-center mb-3">
+            <select value={dsAudience} onChange={(e) => setDsAudience(e.target.value)} className="text-sm px-2 py-2 rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
+              <option value="parents">Send to parents</option>
+              <option value="teachers">Send to teachers</option>
+              <option value="both">Parents + teachers</option>
+            </select>
+            <select value={dsClassFilter} onChange={(e) => setDsClassFilter(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[160px]" style={{ borderColor: '#e2e8f0' }}>
+              <option value="all">All classes</option>
+              {classes.map((c) => (
+                <option key={c._id} value={c._id}>{c.name || 'Class'}</option>
+              ))}
+            </select>
+          </div>
+          {dsMsg && <p className="text-xs mb-2 font-semibold text-emerald-700">{dsMsg}</p>}
+          {!dateSheetsList.length ? (
+            <p className="text-sm text-slate-400 py-4 text-center">No saved date sheets yet. Open Date Sheet Generator, add entries, and click Save Date Sheet.</p>
+          ) : (
+            <ul className="space-y-2">
+              {dateSheetsList.map((sheet) => {
+                const rows = (sheet.rows || []).filter((r) => String(r.subject || '').trim())
+                const classSet = [...new Set(rows.map((r) => String(r.className || '').trim()).filter(Boolean))]
+                const open = String(dsPreviewId) === String(sheet.id)
+                return (
+                  <li key={sheet.id} className="rounded-xl border p-3" style={{ borderColor: '#e2e8f0' }}>
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-sm text-slate-800">{sheet.name}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          {sheet.meta?.examSeries || '—'} · {classSet.length ? classSet.join(', ') : 'No class'} · {rows.length} subject(s)
+                          {sheet.savedAt ? ` · ${new Date(sheet.savedAt).toLocaleString()}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => setDsPreviewId(open ? null : sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold border" style={{ borderColor: '#e2e8f0' }}>
+                          {open ? 'Hide' : 'Preview'}
+                        </button>
+                        <button type="button" disabled={dsBusy} onClick={() => sendDateSheet(sheet)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#0284c7' }}>
+                          {dsBusy ? 'Sending…' : 'Send'}
+                        </button>
+                        <button type="button" onClick={() => deleteDateSheet(sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 border border-rose-200">
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                    {open && (
+                      <pre className="mt-2 text-xs whitespace-pre-wrap rounded-lg p-3 bg-slate-50 text-slate-700 max-h-48 overflow-auto">{buildDateSheetText(sheet).text}</pre>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </div>
 
@@ -517,7 +717,7 @@ export default function AIActions() {
           {loading ? <div className="p-8 text-center text-slate-500">Loading…</div>
             : visibleActions.length === 0 ? (
               <div className="p-6">
-                {typeFilter === 'result_card' && resultSendLog.length > 0 ? (
+                {(typeFilter === 'result_card' && resultSendLog.length > 0) ? (
                   <ul className="space-y-2">
                     {resultSendLog.map((row) => (
                       <li key={row.id} className="flex items-start justify-between gap-3 px-4 py-3 rounded-xl border bg-emerald-50" style={{ borderColor: '#a7f3d0' }}>
