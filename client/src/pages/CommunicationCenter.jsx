@@ -178,23 +178,28 @@ function MessagesPanel() {
     try {
       const { data } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: contactType } })
       let list = Array.isArray(data) ? data : (data?.contacts || [])
-      // Teachers tab: school Teachers module roster should appear even before portal register
+      // Teachers tab: also show Teachers module roster (portal register not required)
       if (contactType === 'teacher') {
         const schoolId = localStorage.getItem('schoolId')
-        let roster = teachers
-        if (!roster?.length && schoolId) {
+        let roster = []
+        if (schoolId) {
           try {
             const tr = await axios.get(`${API_BASE_URL}/teachers/${schoolId}`)
             roster = Array.isArray(tr.data) ? tr.data : (tr.data?.teachers || [])
-          } catch (_) { roster = [] }
+          } catch (_) {
+            roster = []
+          }
         }
         const byId = new Set(list.map((c) => String(c.participantId || c._id || '')))
-        const byPhone = new Set(list.map((c) => String(c.phone || '').replace(/\D/g, '')).filter(Boolean))
-        for (const t of roster || []) {
+        const byPhone = new Set(
+          list.map((c) => String(c.phone || '').replace(/\D/g, '')).filter(Boolean)
+        )
+        for (const t of roster) {
           const tid = String(t._id || '')
           const phone = String(t.phone || '').replace(/\D/g, '')
           if (tid && byId.has(tid)) continue
           if (phone && byPhone.has(phone)) continue
+          if (!tid) continue
           list.push({
             participantType: 'teacher',
             participantId: tid,
@@ -203,13 +208,17 @@ function MessagesPanel() {
             photo: t.photo || '',
             lastMessagePreview: t.subject ? `Subject: ${t.subject}` : 'School teacher',
           })
-          if (tid) byId.add(tid)
+          byId.add(tid)
           if (phone) byPhone.add(phone)
         }
       }
       setContacts(list)
-    } catch { /* */ } finally { setLoading(false) }
-  }, [contactType, teachers])
+    } catch {
+      /* keep previous list */
+    } finally {
+      setLoading(false)
+    }
+  }, [contactType])
 
   const loadMessages = useCallback(async (id) => {
     if (!id) return
