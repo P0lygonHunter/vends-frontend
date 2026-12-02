@@ -68,7 +68,7 @@ const PATH_FEATURE = {
   '/exams-results': 'exams',
   '/assignments': 'assignments',
   '/fees': 'basic_fees',
-  '/communication-center': 'broadcast',
+  '/communication-center': 'chat',  // page opens for chat; broadcast tab gated separately
   '/financial-management': 'financial_basic',
   '/employees': 'payroll',
   '/payroll': 'payroll',

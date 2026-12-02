@@ -59,7 +59,7 @@ const PATH_FEATURE = {
   '/exams-results': 'exams',
   '/assignments': 'assignments',
   '/fees': 'basic_fees',
-  '/communication-center': 'broadcast',
+  '/communication-center': 'chat',
   '/financial-management': 'financial_basic',
   '/employees': 'payroll',
   '/payroll': 'payroll',
@@ -105,6 +105,10 @@ export function pathAllowed(plan, path, planFeatures) {
     .filter((p) => path === p || path.startsWith(p + '/'))
     .sort((a, b) => b.length - a.length)[0]
   if (!base) return true
+  // Communication Center: open if either Messages (chat) OR Broadcast is allowed
+  if (base === '/communication-center') {
+    return planAllows(plan, 'chat', planFeatures) || planAllows(plan, 'broadcast', planFeatures)
+  }
   return planAllows(plan, PATH_FEATURE[base], planFeatures)
 }
 

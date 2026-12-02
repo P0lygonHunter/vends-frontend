@@ -486,7 +486,8 @@ export default function CommunicationCenter({ shell = 'desktop' } = {}) {
   const [tab, setTab] = useState('messages')
   const schoolId = localStorage.getItem('schoolId')
   const plan = localStorage.getItem('plan') || 'starter'
-  const chatAllowed = planAllows(plan, 'communityChat')
+  const chatAllowed = planAllows(plan, 'chat')
+  const broadcastAllowed = planAllows(plan, 'broadcast')
 
   useEffect(() => {
     if (schoolId) setPwaEntry({ role: 'admin', schoolId })
@@ -494,23 +495,33 @@ export default function CommunicationCenter({ shell = 'desktop' } = {}) {
 
   const tabs = (
     <div className="flex gap-2 px-4 md:px-6 pt-4">
-      <button type="button" onClick={() => setTab('messages')} className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2"
-        style={{ background: tab === 'messages' ? '#e0f2fe' : 'transparent', color: tab === 'messages' ? '#0284c7' : '#64748b' }}>
-        <MessageCircle size={16} /> Messages
-      </button>
-      <button type="button" onClick={() => setTab('broadcast')} className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2"
-        style={{ background: tab === 'broadcast' ? '#e0f2fe' : 'transparent', color: tab === 'broadcast' ? '#0284c7' : '#64748b' }}>
-        <Megaphone size={16} /> Broadcast
-      </button>
+      {chatAllowed && (
+        <button type="button" onClick={() => setTab('messages')} className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2"
+          style={{ background: tab === 'messages' ? '#e0f2fe' : 'transparent', color: tab === 'messages' ? '#0284c7' : '#64748b' }}>
+          <MessageCircle size={16} /> Messages
+        </button>
+      )}
+      {broadcastAllowed && (
+        <button type="button" onClick={() => setTab('broadcast')} className="px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2"
+          style={{ background: tab === 'broadcast' ? '#e0f2fe' : 'transparent', color: tab === 'broadcast' ? '#0284c7' : '#64748b' }}>
+          <Megaphone size={16} /> Broadcast
+        </button>
+      )}
     </div>
   )
 
   const body = (
     <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
-      {tab === 'messages' && chatAllowed ? <MessagesPanel /> : tab === 'messages' ? (
-        <div className="p-8 text-center text-slate-500 text-sm">Community chat requires Standard or Premium plan.</div>
-      ) : (
+      {tab === 'messages' && chatAllowed ? (
+        <MessagesPanel />
+      ) : tab === 'broadcast' && broadcastAllowed ? (
         <div className="flex-1 overflow-auto"><BroadcastPanel /></div>
+      ) : chatAllowed ? (
+        <MessagesPanel />
+      ) : broadcastAllowed ? (
+        <div className="flex-1 overflow-auto"><BroadcastPanel /></div>
+      ) : (
+        <div className="p-8 text-center text-slate-500 text-sm">Communication is not available on your plan.</div>
       )}
     </div>
   )

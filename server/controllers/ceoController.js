@@ -723,6 +723,9 @@ exports.updateAiPlatformConfig = async (req, res) => {
         if (q.dailyTokenBag != null && q.dailyTokenBag !== '') {
           doc.planQuotas[k].dailyTokenBag = Math.max(0, Number(q.dailyTokenBag) || 0);
         }
+        if (q.dailyActionGenerates != null && q.dailyActionGenerates !== '') {
+          doc.planQuotas[k].dailyActionGenerates = Math.max(0, Number(q.dailyActionGenerates) || 0);
+        }
       }
       doc.markModified('planQuotas');
     }

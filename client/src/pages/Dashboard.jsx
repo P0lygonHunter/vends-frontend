@@ -245,10 +245,10 @@ export default function Dashboard() {
                 type="button"
                 disabled={aiMeta.loading || aiMeta.locked}
                 onClick={() => fetchInsights(true)}
-                className="text-xs font-semibold px-3 py-1.5 rounded-lg border"
-                style={{ borderColor: '#e2e8f0', color: '#64748b' }}
+                className="text-xs font-bold px-4 py-2 rounded-xl border shadow-sm"
+                style={{ borderColor: '#7dd3fc', color: '#0369a1', background: '#e0f2fe' }}
               >
-                Refresh insights
+                ↻ Refresh insights
               </button>
             </div>
 

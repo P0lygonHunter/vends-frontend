@@ -2575,10 +2575,47 @@ Promo label</label>
               {/* PLAN ACCESS + GRACE PERIOD */}
               {activePage === 'plan-access' && (
                 <div className="max-w-5xl space-y-6">
+                  {/* Grace Period card — prominent */}
+                  <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#fcd34d', background: 'linear-gradient(135deg, #fffbeb 0%, #ffffff 40%)' }}>
+                    <div className="flex items-start gap-3 mb-4">
+                      <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg" style={{ background: '#fef3c7' }}>⏱️</div>
+                      <div>
+                        <h3 className="font-bold text-lg" style={{ fontFamily: 'Syne,sans-serif' }}>Grace Period</h3>
+                        <p className="text-sm" style={{ color: '#92400e' }}>
+                          Subscription expire hone ke baad: soft-lock (dekh + pay) → phir block → phir data purge.
+                          Pending payment ho to data delete nahi hota.
+                        </p>
+                      </div>
+                    </div>
+                    {!planAccessForm ? (
+                      <p className="text-sm text-slate-500">Loading…</p>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="rounded-xl p-4 bg-white border" style={{ borderColor: '#fde68a' }}>
+                          <label className="block text-xs font-bold mb-1" style={{ color: '#b45309' }}>Soft-lock days</label>
+                          <input type="number" min={0} max={90}
+                            value={planAccessForm.graceDays}
+                            onChange={(e) => setPlanAccessForm({ ...planAccessForm, graceDays: e.target.value })}
+                            className="w-full px-3 py-2.5 rounded-xl border text-sm font-semibold" style={{ borderColor: '#fcd34d' }} />
+                          <p className="text-xs mt-1" style={{ color: '#a8a29e' }}>School dekh sakti hai + payment submit kar sakti hai</p>
+                        </div>
+                        <div className="rounded-xl p-4 bg-white border" style={{ borderColor: '#fecaca' }}>
+                          <label className="block text-xs font-bold mb-1" style={{ color: '#b91c1c' }}>Data purge day</label>
+                          <input type="number" min={1} max={120}
+                            value={planAccessForm.purgeDays}
+                            onChange={(e) => setPlanAccessForm({ ...planAccessForm, purgeDays: e.target.value })}
+                            className="w-full px-3 py-2.5 rounded-xl border text-sm font-semibold" style={{ borderColor: '#fca5a5' }} />
+                          <p className="text-xs mt-1" style={{ color: '#a8a29e' }}>Must be greater than soft-lock (e.g. soft 3 → purge 4)</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Feature matrix */}
                   <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
-                    <h3 className="font-bold text-lg mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Plan Access Control</h3>
+                    <h3 className="font-bold text-lg mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Plan Access — modules</h3>
                     <p className="text-sm mb-4" style={{ color: '#64748b' }}>
-                      Single source of truth. Jo yahan set hoga wahi website + backend enforce karega. Bypass nahi hoga.
+                      Tick = plan pe available. Starter pe AI locked by default. Communication: <strong>chat</strong> = Messages tab, <strong>broadcast</strong> = Broadcast tab (alag).
                     </p>
                     {planAccessMsg && (
                       <div className="mb-4 text-sm px-3 py-2 rounded-xl" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{planAccessMsg}</div>
@@ -2587,76 +2624,102 @@ Promo label</label>
                       <p className="text-sm text-slate-500">Loading…</p>
                     ) : (
                       <>
-                        <h4 className="font-bold text-sm mb-2">Grace Period (after expiry)</h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                          <div>
-                            <label className="block text-xs font-bold text-slate-500 mb-1">Soft-lock days (view + pay allowed)</label>
-                            <input type="number" min={0} max={90}
-                              value={planAccessForm.graceDays}
-                              onChange={(e) => setPlanAccessForm({ ...planAccessForm, graceDays: e.target.value })}
-                              className="w-full px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
-                          </div>
-                          <div>
-                            <label className="block text-xs font-bold text-slate-500 mb-1">Data purge day (must be &gt; soft-lock)</label>
-                            <input type="number" min={1} max={120}
-                              value={planAccessForm.purgeDays}
-                              onChange={(e) => setPlanAccessForm({ ...planAccessForm, purgeDays: e.target.value })}
-                              className="w-full px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
-                          </div>
-                        </div>
-                        <p className="text-xs mb-6" style={{ color: '#94a3b8' }}>
-                          Default: soft-lock 3 days, purge on day 4. Pending payment hone pe data delete nahi hota.
-                        </p>
-
-                        <h4 className="font-bold text-sm mb-2">Module access by plan</h4>
                         <div className="overflow-x-auto mb-4 rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
                           <table className="w-full text-sm">
                             <thead>
-                              <tr style={{ background: '#f8fafc', color: '#64748b' }}>
-                                <th className="text-left px-3 py-2">Feature / Module</th>
-                                <th className="text-center px-2 py-2">Starter</th>
-                                <th className="text-center px-2 py-2">Standard</th>
-                                <th className="text-center px-2 py-2">Premium</th>
+                              <tr style={{ background: '#0c4a6e', color: '#fff' }}>
+                                <th className="text-left px-4 py-3 rounded-tl-xl">Module</th>
+                                <th className="text-center px-3 py-3">Starter</th>
+                                <th className="text-center px-3 py-3">Standard</th>
+                                <th className="text-center px-3 py-3 rounded-tr-xl">Premium</th>
                               </tr>
                             </thead>
                             <tbody>
-                              {Object.keys(planAccessForm.features || {}).sort().map((feat) => (
-                                <tr key={feat} style={{ borderTop: '1px solid #e2e8f0' }}>
-                                  <td className="px-3 py-2 font-mono text-xs">{feat}</td>
-                                  {['starter', 'standard', 'premium'].map((pk) => (
-                                    <td key={pk} className="text-center px-2 py-2">
-                                      <input
-                                        type="checkbox"
-                                        checked={Boolean(planAccessForm.features?.[feat]?.[pk])}
-                                        onChange={() => toggleFeaturePlan(feat, pk)}
-                                      />
+                              {(() => {
+                                const LABELS = {
+                                  core: 'Dashboard / Core',
+                                  students: 'Students',
+                                  teachers: 'Teachers',
+                                  classes: 'Classes',
+                                  attendance: 'Attendance',
+                                  timetable: 'Timetable',
+                                  basic_fees: 'Fees (basic)',
+                                  documents: 'Documents',
+                                  storage: 'Storage',
+                                  assignments: 'Assignments',
+                                  subjects: 'Subjects',
+                                  academic_years: 'Academic Years',
+                                  chat: 'SE Community — Messages (two-way)',
+                                  broadcast: 'SE Community — Broadcast only',
+                                  chat_attachments: 'Chat photos',
+                                  chat_voice: 'Chat voice notes',
+                                  chat_emoji: 'Chat emoji',
+                                  digital_payment_verify: 'Digital fee payment verify',
+                                  exams: 'Exams & Results',
+                                  test_generator: 'Test Generator',
+                                  date_sheet: 'Date Sheet',
+                                  result_card: 'Result Card',
+                                  reports: 'Reports',
+                                  financial_basic: 'Financial Management',
+                                  financial_full: 'Financial full / advanced',
+                                  payroll: 'Payroll / Employees',
+                                  advanced_reports: 'Advanced reports',
+                                  ai_actions: 'AI Actions',
+                                  ai_ask: 'Ask AI',
+                                  ai_insights: 'AI Insights',
+                                }
+                                const order = [
+                                  'core','students','teachers','classes','attendance','timetable','subjects','academic_years','assignments','basic_fees','documents','storage',
+                                  'chat','broadcast','chat_emoji','chat_attachments','chat_voice',
+                                  'exams','test_generator','date_sheet','result_card','reports','digital_payment_verify',
+                                  'financial_basic','financial_full','payroll','advanced_reports',
+                                  'ai_actions','ai_ask','ai_insights',
+                                ]
+                                const keys = [...order.filter((k) => planAccessForm.features?.[k]), ...Object.keys(planAccessForm.features || {}).filter((k) => !order.includes(k)).sort()]
+                                return keys.map((feat, i) => (
+                                  <tr key={feat} style={{ borderTop: '1px solid #e2e8f0', background: i % 2 ? '#f8fafc' : '#fff' }}>
+                                    <td className="px-4 py-2.5">
+                                      <div className="font-medium text-slate-800">{LABELS[feat] || feat}</div>
+                                      <div className="text-[10px] font-mono text-slate-400">{feat}</div>
                                     </td>
-                                  ))}
-                                </tr>
-                              ))}
+                                    {['starter', 'standard', 'premium'].map((pk) => (
+                                      <td key={pk} className="text-center px-3 py-2.5">
+                                        <input
+                                          type="checkbox"
+                                          className="w-4 h-4 accent-sky-600"
+                                          checked={Boolean(planAccessForm.features?.[feat]?.[pk])}
+                                          onChange={() => toggleFeaturePlan(feat, pk)}
+                                        />
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))
+                              })()}
                             </tbody>
                           </table>
                         </div>
 
-                        <h4 className="font-bold text-sm mb-2">Add custom module</h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4">
-                          <input placeholder="key e.g. library" value={newCustomModule.key}
-                            onChange={(e) => setNewCustomModule({ ...newCustomModule, key: e.target.value })}
-                            className="px-3 py-2 rounded-xl border text-sm font-mono" style={{ borderColor: '#e2e8f0' }} />
-                          <input placeholder="Label" value={newCustomModule.label}
-                            onChange={(e) => setNewCustomModule({ ...newCustomModule, label: e.target.value })}
-                            className="px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
-                          <input placeholder="Path /library (optional)" value={newCustomModule.path}
-                            onChange={(e) => setNewCustomModule({ ...newCustomModule, path: e.target.value })}
-                            className="px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
-                          <button type="button" onClick={addCustomModule}
-                            className="px-4 py-2 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>
-                            + Add module
-                          </button>
+                        <div className="rounded-xl border p-4 mb-4" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+                          <h4 className="font-bold text-sm mb-2">+ Add custom module</h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                            <input placeholder="key e.g. library" value={newCustomModule.key}
+                              onChange={(e) => setNewCustomModule({ ...newCustomModule, key: e.target.value })}
+                              className="px-3 py-2 rounded-xl border text-sm font-mono" style={{ borderColor: '#e2e8f0' }} />
+                            <input placeholder="Label" value={newCustomModule.label}
+                              onChange={(e) => setNewCustomModule({ ...newCustomModule, label: e.target.value })}
+                              className="px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                            <input placeholder="Path /library (optional)" value={newCustomModule.path}
+                              onChange={(e) => setNewCustomModule({ ...newCustomModule, path: e.target.value })}
+                              className="px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                            <button type="button" onClick={addCustomModule}
+                              className="px-4 py-2 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>
+                              + Add module
+                            </button>
+                          </div>
                         </div>
 
                         <button type="button" disabled={planAccessSaving} onClick={savePlanAccess}
-                          className="px-6 py-3 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>
+                          className="px-6 py-3 rounded-xl text-white text-sm font-bold shadow-sm" style={{ background: '#0284c7' }}>
                           {planAccessSaving ? 'Saving…' : 'Save Plan Access & Grace'}
                         </button>
                       </>
@@ -2764,13 +2827,14 @@ Promo label</label>
                                 <th className="text-left py-2">Ask AI / day</th>
                                 <th className="text-left py-2">Search / day</th>
                                 <th className="text-left py-2">Token bag / day</th>
+                                <th className="text-left py-2">AI Actions generates / day</th>
                               </tr>
                             </thead>
                             <tbody>
                               {['free_trial', 'starter', 'standard', 'premium'].map((plan) => (
                                 <tr key={plan} style={{ borderTop: '1px solid #e2e8f0' }}>
                                   <td className="py-2 font-semibold capitalize">{plan.replace('_', ' ')}</td>
-                                  {['dailyInsightsQuota', 'dailyAskQuota', 'dailySearchQuota', 'dailyTokenBag'].map((field) => (
+                                  {['dailyInsightsQuota', 'dailyAskQuota', 'dailySearchQuota', 'dailyTokenBag', 'dailyActionGenerates'].map((field) => (
                                     <td key={field} className="py-2">
                                       <input type="number" min="0"
                                         value={
@@ -2789,9 +2853,9 @@ Promo label</label>
                                             },
                                           },
                                         })}
-                                        className={field === 'dailyTokenBag' ? 'w-28 px-2 py-1 rounded-lg border text-sm' : 'w-24 px-2 py-1 rounded-lg border text-sm'}
+                                        className={(field === 'dailyTokenBag' || field === 'dailyActionGenerates') ? 'w-28 px-2 py-1 rounded-lg border text-sm' : 'w-24 px-2 py-1 rounded-lg border text-sm'}
                                         style={{ borderColor: '#e2e8f0' }}
-                                        placeholder={field === 'dailyTokenBag' ? 'e.g. 10000' : ''}
+                                        placeholder={field === 'dailyTokenBag' ? 'e.g. 10000' : field === 'dailyActionGenerates' ? 'e.g. 12' : ''}
                                       />
                                     </td>
                                   ))}

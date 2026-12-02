@@ -12,7 +12,7 @@ const { ensureTokenBag, tokenBagLimit } = require('../services/aiTokenBag');
 const { chatCompletion, providersStatus } = require('../services/aiGateway');
 const { effectivePlanKey, planAllows } = require('../config/moduleAccess');
 
-const DEFAULT_GENERATES = { free_trial: 3, starter: 5, standard: 12, premium: 25 };
+const DEFAULT_GENERATES = { free_trial: 3, starter: 0, standard: 12, premium: 25 };
 
 function utcDateKey(d = new Date()) {
   return d.toISOString().slice(0, 10);
@@ -26,9 +26,13 @@ function resetActionCounters(school, today) {
   }
 }
 
-function generateLimitForPlan(plan) {
+function generateLimitForPlan(plan, config = null) {
   const key = plan === 'free_trial' || plan === 'trial' ? 'free_trial' : effectivePlanKey(plan);
-  return DEFAULT_GENERATES[key] || DEFAULT_GENERATES.starter;
+  const fromConfig = config?.planQuotas?.[key]?.dailyActionGenerates;
+  if (fromConfig != null && fromConfig !== '' && Number.isFinite(Number(fromConfig))) {
+    return Math.max(0, Number(fromConfig));
+  }
+  return DEFAULT_GENERATES[key] ?? DEFAULT_GENERATES.starter;
 }
 
 
@@ -330,7 +334,8 @@ exports.generateActions = async (req, res) => {
 
     const today = utcDateKey();
     resetActionCounters(school, today);
-    const genLimit = generateLimitForPlan(school.plan);
+    const aiCfg = await getAiConfig();
+    const genLimit = generateLimitForPlan(school.plan, aiCfg);
     if (school.aiActionGenerateCount >= genLimit) {
       return res.status(429).json({
         error: `Daily AI Actions generate limit reached (${genLimit}).`,
@@ -429,7 +434,7 @@ exports.listActions = async (req, res) => {
       actions: list,
       usage: {
         generates: school?.aiActionUsageDate === today ? school.aiActionGenerateCount : 0,
-        generateLimit: generateLimitForPlan(school?.plan),
+        generateLimit: generateLimitForPlan(school?.plan, await getAiConfig()),
         tokensUsed: school?.aiTokenBagDate === today ? school.aiTokenBagUsed : 0,
         tokenBudget: tokenBagLimit(await getAiConfig(), school),
       },
