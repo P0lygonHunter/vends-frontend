@@ -65,9 +65,8 @@ const PlatformSettingsSchema = new mongoose.Schema({
    * free_trial inherits premium access in moduleAccess normalize.
    */
   features: {
-    type: Map,
-    of: FeatureAccessSchema,
-    default: () => DEFAULT_FEATURES,
+    type: Object,
+    default: () => ({ ...DEFAULT_FEATURES }),
   },
 
   /** Optional labels for custom modules added via CEO "Add Module" */

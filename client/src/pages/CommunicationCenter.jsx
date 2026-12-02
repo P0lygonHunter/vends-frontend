@@ -7,6 +7,7 @@ import TrialBadge from '../components/TrialBadge'
 import PromoOfferBar from '../components/PromoOfferBar'
 import API_BASE_URL from '../config/api'
 import { planAllows } from '../utils/planAccess'
+import { fetchSchoolInfo } from '../services/schoolApi'
 import { setPwaEntry } from '../utils/pwaEntry'
 
 const categories = [
@@ -485,13 +486,39 @@ function MessagesPanel() {
 export default function CommunicationCenter({ shell = 'desktop' } = {}) {
   const [tab, setTab] = useState('messages')
   const schoolId = localStorage.getItem('schoolId')
-  const plan = localStorage.getItem('plan') || 'starter'
-  const chatAllowed = planAllows(plan, 'chat')
-  const broadcastAllowed = planAllows(plan, 'broadcast')
+  const [plan, setPlan] = useState(localStorage.getItem('plan') || 'starter')
+  const [planFeatures, setPlanFeatures] = useState(null)
+  const chatAllowed = planAllows(plan, 'chat', planFeatures)
+  const broadcastAllowed = planAllows(plan, 'broadcast', planFeatures)
 
   useEffect(() => {
     if (schoolId) setPwaEntry({ role: 'admin', schoolId })
   }, [schoolId])
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      if (!schoolId) return
+      try {
+        const res = await fetchSchoolInfo(schoolId)
+        if (cancelled) return
+        const sch = res.data?.school
+        if (sch?.plan) {
+          setPlan(sch.plan)
+          try { localStorage.setItem('plan', sch.plan) } catch (_) {}
+        }
+        if (res.data?.planFeatures) setPlanFeatures(res.data.planFeatures)
+      } catch (_) { /* keep fallback */ }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [schoolId])
+
+  useEffect(() => {
+    // If current tab became disallowed, switch to an allowed one
+    if (tab === 'messages' && !chatAllowed && broadcastAllowed) setTab('broadcast')
+    else if (tab === 'broadcast' && !broadcastAllowed && chatAllowed) setTab('messages')
+  }, [chatAllowed, broadcastAllowed, tab])
 
   const tabs = (
     <div className="flex gap-2 px-4 md:px-6 pt-4">

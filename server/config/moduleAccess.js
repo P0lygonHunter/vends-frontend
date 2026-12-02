@@ -89,7 +89,7 @@ const PATH_FEATURE = {
 };
 
 let _featureCache = { map: null, loadedAt: 0 };
-const CACHE_MS = 20_000;
+const CACHE_MS = 5_000;
 
 function matrixToAllowedList(matrixObj) {
   const out = {};
@@ -108,16 +108,18 @@ async function loadFeatureMatrix() {
     const PlatformSettings = require('../models/PlatformSettings');
     const doc = await PlatformSettings.getOrCreate();
     let raw = {};
-    if (doc.features && typeof doc.features.entries === 'function') {
-      for (const [k, v] of doc.features.entries()) {
+    if (doc.features && typeof doc.features === 'object') {
+      const entries = typeof doc.features.entries === 'function'
+        ? [...doc.features.entries()]
+        : Object.entries(doc.features);
+      for (const [k, v] of entries) {
+        if (!k) continue;
         raw[k] = {
           starter: Boolean(v?.starter),
           standard: Boolean(v?.standard),
           premium: Boolean(v?.premium),
         };
       }
-    } else if (doc.features && typeof doc.features === 'object') {
-      raw = { ...doc.features };
     }
     // Ensure defaults for known keys
     const base = { ...PlatformSettings.DEFAULT_FEATURES, ...raw };

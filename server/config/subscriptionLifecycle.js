@@ -8,7 +8,7 @@
  * Values are loaded from PlatformSettings DB when available.
  */
 let _cache = { graceDays: 3, purgeDays: 4, loadedAt: 0 };
-const CACHE_MS = 30_000;
+const CACHE_MS = 5_000;
 
 async function loadGraceFromDb() {
   try {

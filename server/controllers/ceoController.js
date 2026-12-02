@@ -1027,18 +1027,16 @@ exports.getPlatformSettings = async (req, res) => {
     const { invalidateFeatureCache } = require('../config/moduleAccess');
     const doc = await PlatformSettings.getOrCreate();
     const features = {};
-    if (doc.features && typeof doc.features.entries === 'function') {
-      for (const [k, v] of doc.features.entries()) {
-        features[k] = {
-          starter: Boolean(v?.starter),
-          standard: Boolean(v?.standard),
-          premium: Boolean(v?.premium),
-        };
-      }
-    } else {
-      Object.assign(features, PlatformSettings.DEFAULT_FEATURES);
+    const raw = doc.features && typeof doc.features === 'object' ? doc.features : {};
+    // support both Map and plain object
+    const entries = typeof raw.entries === 'function' ? [...raw.entries()] : Object.entries(raw);
+    for (const [k, v] of entries) {
+      features[k] = {
+        starter: Boolean(v?.starter),
+        standard: Boolean(v?.standard),
+        premium: Boolean(v?.premium),
+      };
     }
-    // Merge defaults for any missing keys
     for (const [k, v] of Object.entries(PlatformSettings.DEFAULT_FEATURES)) {
       if (!features[k]) features[k] = { ...v };
     }
@@ -1102,20 +1100,22 @@ exports.updatePlatformSettings = async (req, res) => {
         }));
     }
 
+    doc.markModified('features');
+    doc.markModified('customModules');
     await doc.save();
     invalidateFeatureCache();
     await loadFeatureMatrix();
     await loadGraceFromDb();
 
     const features = {};
-    if (doc.features && typeof doc.features.entries === 'function') {
-      for (const [k, v] of doc.features.entries()) {
-        features[k] = {
-          starter: Boolean(v?.starter),
-          standard: Boolean(v?.standard),
-          premium: Boolean(v?.premium),
-        };
-      }
+    const rawOut = doc.features && typeof doc.features === 'object' ? doc.features : {};
+    const entriesOut = typeof rawOut.entries === 'function' ? [...rawOut.entries()] : Object.entries(rawOut);
+    for (const [k, v] of entriesOut) {
+      features[k] = {
+        starter: Boolean(v?.starter),
+        standard: Boolean(v?.standard),
+        premium: Boolean(v?.premium),
+      };
     }
 
     res.json({
