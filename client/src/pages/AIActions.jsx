@@ -459,50 +459,46 @@ export default function AIActions() {
 
 
   const polishOne = async (id) => {
-    setBusy(true)
-    setMsg('')
-    try {
-      try {
-        await axios.post(`${API_BASE_URL}/ai/actions/${id}/polish`, {}, { headers: h() })
-      } catch {
-        await axios.post(`${API_BASE_URL}/ai/ask/action`, { action: 'polish_action', actionId: id }, { headers: h() })
-      }
-      setMsg('AI Polish applied. Review the text, then Approve & send.')
-      await load()
-    } catch (err) {
-      setMsg(err.response?.data?.error || 'AI Polish failed — endpoint may be unavailable on server.')
-    } finally {
-      setBusy(false)
+    const action = actions.find((a) => String(a._id) === String(id))
+    if (!action) {
+      setMsg('Draft not found. Refresh and try again.')
+      return
     }
-  }
-
-  const polishSelected = async () => {
-    const ids = Object.keys(selected).filter((k) => selected[k])
-    if (!ids.length) {
-      setMsg('Select one or more pending drafts below, then click AI Polish.')
+    const original = String(action.body || '').trim()
+    if (!original) {
+      setMsg('This draft has no text to polish.')
       return
     }
     setBusy(true)
-    setMsg('')
-    let ok = 0
-    let fail = 0
-    for (const id of ids) {
-      try {
-        await axios.post(`${API_BASE_URL}/ai/actions/${id}/polish`, {}, { headers: h() })
-        ok += 1
-      } catch {
-        try {
-          await axios.post(`${API_BASE_URL}/ai/ask/action`, { action: 'polish_action', actionId: id }, { headers: h() })
-          ok += 1
-        } catch {
-          fail += 1
-        }
+    setMsg('Polishing with AI…')
+    try {
+      const res = await axios.post(
+        `${API_BASE_URL}/ai/ask`,
+        {
+          question:
+            'Rewrite this school-to-parent message. Keep every fact (names, amounts, dates, status). Make it clear, polite, and professional. Reply with ONLY the improved message — no title, no explanation.\n\n---\n' +
+            original,
+          webSearch: false,
+        },
+        { headers: h() }
+      )
+      let polished = String(res.data?.answer || res.data?.text || '').trim()
+      // Strip accidental markdown fences
+      polished = polished.replace(/^```[\s\S]*?\n/, '').replace(/\n```$/, '').trim()
+      if (!polished || polished.length < 20) {
+        setMsg(res.data?.error || 'AI returned empty text. Check API keys / token budget.')
+        return
       }
+      await axios.patch(`${API_BASE_URL}/ai/actions/${id}`, { body: polished }, { headers: h() })
+      setMsg('AI Polish applied. Review the text, then Approve & send.')
+      setEditId(id)
+      setEditBody(polished)
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || err.message || 'AI Polish failed')
+    } finally {
+      setBusy(false)
     }
-    setMsg(ok ? `AI Polish done on ${ok} draft(s).${fail ? ` ${fail} failed.` : ''} Token budget updated.` : 'AI Polish failed — backend polish endpoint may be unavailable.')
-    setSelected({})
-    await load()
-    setBusy(false)
   }
 
   const generateFees = async (useAi = false) => {
@@ -680,11 +676,10 @@ export default function AIActions() {
         <div className="flex flex-wrap gap-2 mb-4">
           <button type="button" disabled={busy} onClick={() => generateFees(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>Generate fee drafts</button>
           <button type="button" disabled={busy} onClick={() => generateAbsences(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0ea5e9' }}>Generate absence drafts</button>
-          <button type="button" disabled={busy || !Object.keys(selected).some((k) => selected[k])} onClick={polishSelected} className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50" style={{ background: '#db2777' }}>AI Polish</button>
           <button type="button" disabled={busy} onClick={weekly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#7c3aed' }}>Generate weekly summaries</button>
           <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Generate monthly reports</button>
         </div>
-        <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons (fee / absence / weekly / monthly). AI Polish: tick drafts below (or use pink AI Polish on each card), then polish — uses token budget.</p>
+        <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons. On each pending draft use <strong>AI Polish</strong> (uses token budget), then Approve &amp; send.</p>
         {usage && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Generates today (all 4 buttons)</div><div className="font-bold">{usage.generates}/{usage.generateLimit}</div></div>
