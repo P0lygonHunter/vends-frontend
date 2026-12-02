@@ -45,7 +45,7 @@ export default function AIActions() {
   const [resultPreview, setResultPreview] = useState(null)
   const [resultSendLog, setResultSendLog] = useState([])
   const [dateSheetsList, setDateSheetsList] = useState([])
-  const [dsBusy, setDsBusy] = useState(false)
+  const [dsBusyId, setDsBusyId] = useState(null)
   const [dsMsg, setDsMsg] = useState('')
   const [dsPreviewId, setDsPreviewId] = useState(null)
   const [dsAudience, setDsAudience] = useState('parents') // parents | teachers | both
@@ -160,13 +160,13 @@ export default function AIActions() {
   }
 
   const sendDateSheet = async (sheet) => {
-    setDsBusy(true)
+    setDsBusyId(sheet.id)
     setDsMsg('')
     try {
       const { text: msg, classNames } = buildDateSheetText(sheet)
       if (!classNames.length) {
         setDsMsg('This sheet has no exam rows to send.')
-        setDsBusy(false)
+        setDsBusyId(null)
         return
       }
 
@@ -297,7 +297,7 @@ export default function AIActions() {
     } catch (err) {
       setDsMsg(err.response?.data?.error || 'Failed to send date sheet')
     } finally {
-      setDsBusy(false)
+      setDsBusyId(null)
     }
   }
 
@@ -457,6 +457,24 @@ export default function AIActions() {
     }
   }
 
+
+  const polishOne = async (id) => {
+    setBusy(true)
+    setMsg('')
+    try {
+      try {
+        await axios.post(`${API_BASE_URL}/ai/actions/${id}/polish`, {}, { headers: h() })
+      } catch {
+        await axios.post(`${API_BASE_URL}/ai/ask/action`, { action: 'polish_action', actionId: id }, { headers: h() })
+      }
+      setMsg('AI Polish applied. Review the text, then Approve & send.')
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'AI Polish failed — endpoint may be unavailable on server.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const polishSelected = async () => {
     const ids = Object.keys(selected).filter((k) => selected[k])
@@ -666,7 +684,7 @@ export default function AIActions() {
           <button type="button" disabled={busy} onClick={weekly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#7c3aed' }}>Generate weekly summaries</button>
           <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Generate monthly reports</button>
         </div>
-        <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons (fee / absence / weekly / monthly). AI Polish and Ask AI use the token budget.</p>
+        <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons (fee / absence / weekly / monthly). AI Polish: tick drafts below (or use pink AI Polish on each card), then polish — uses token budget.</p>
         {usage && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Generates today (all 4 buttons)</div><div className="font-bold">{usage.generates}/{usage.generateLimit}</div></div>
@@ -790,8 +808,8 @@ export default function AIActions() {
                         <button type="button" onClick={() => setDsPreviewId(open ? null : sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold border" style={{ borderColor: '#e2e8f0' }}>
                           {open ? 'Hide' : 'Preview'}
                         </button>
-                        <button type="button" disabled={dsBusy} onClick={() => sendDateSheet(sheet)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#0284c7' }}>
-                          {dsBusy ? 'Sending…' : 'Send'}
+                        <button type="button" disabled={dsBusyId === sheet.id} onClick={() => sendDateSheet(sheet)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-70" style={{ background: '#0284c7' }}>
+                          {dsBusyId === sheet.id ? 'Sending…' : 'Send'}
                         </button>
                         <button type="button" onClick={() => deleteDateSheet(sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 border border-rose-200">
                           Delete
@@ -900,6 +918,9 @@ export default function AIActions() {
                       <div className="flex flex-col gap-2">
                         {editId === a._id ? <button type="button" onClick={() => saveEdit(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#0284c7' }}>Save</button>
                           : <button type="button" onClick={() => { setEditId(a._id); setEditBody(a.body) }} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#f1f5f9' }}>Edit</button>}
+                        {a.status === 'pending' && (
+                          <button type="button" disabled={busy} onClick={() => polishOne(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-50" style={{ background: '#db2777' }}>AI Polish</button>
+                        )}
                         <button type="button" disabled={busy} onClick={() => approve(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#059669' }}>Approve & send</button>
                         <button type="button" disabled={busy} onClick={() => reject(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#fef2f2', color: '#b91c1c' }}>Reject</button>
                       </div>
