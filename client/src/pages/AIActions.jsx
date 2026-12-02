@@ -129,38 +129,29 @@ export default function AIActions() {
       if (!byClass[c]) byClass[c] = []
       byClass[c].push(r)
     })
-    const pad = (s, n) => {
-      const t = String(s ?? '')
-      return t.length >= n ? t.slice(0, n) : t + ' '.repeat(n - t.length)
-    }
     const lines = [
       'Assalam o alaikum dear parents / teachers,',
       '',
-      '╔══════════════════════════════════╗',
-      `║  DATE SHEET — ${pad(meta.examSeries || sheet.name || 'Exams', 18)}║`,
-      `║  ${pad(meta.schoolName || 'School', 32)}║`,
-      '╚══════════════════════════════════╝',
+      '━━━━ DATE SHEET ━━━━',
+      `School: ${meta.schoolName || 'School'}`,
+      `Exam: ${meta.examSeries || sheet.name || 'Exams'}`,
+      meta.subtitle ? `Note: ${meta.subtitle}` : '',
       '',
-    ]
+    ].filter((x) => x !== '')
     Object.keys(byClass).forEach((c) => {
-      lines.push(`▸ Class: ${c}`)
-      lines.push('┌────────────┬──────────┬─────────────┬──────────┐')
-      lines.push('│ Date       │ Day      │ Subject     │ Time     │')
-      lines.push('├────────────┼──────────┼─────────────┼──────────┤')
+      lines.push(`Class: ${c}`)
+      lines.push('────────────────────')
       byClass[c]
         .slice()
         .sort((a, b) => String(a.date).localeCompare(String(b.date)))
-        .forEach((r) => {
-          const date = pad(r.date || '—', 10)
-          const day = pad((r.day || '').slice(0, 8) || '—', 8)
-          const sub = pad(r.subject || '—', 11)
-          const time = pad(r.time || 'TBA', 8)
-          lines.push(`│ ${date} │ ${day} │ ${sub} │ ${time} │`)
-          if (r.session || r.marks) {
-            lines.push(`│   ${pad(`${r.session || ''}${r.marks ? ` · ${r.marks} marks` : ''}`, 43)}│`)
-          }
+        .forEach((r, i) => {
+          lines.push(`${i + 1}. ${r.subject || 'Subject'}`)
+          lines.push(`   Date: ${r.date || '—'}${r.day ? ` (${r.day})` : ''}`)
+          lines.push(`   Time: ${r.time || 'TBA'}${r.session ? ` · ${r.session}` : ''}`)
+          if (r.marks) lines.push(`   Marks: ${r.marks}`)
+          lines.push('')
         })
-      lines.push('└────────────┴──────────┴─────────────┴──────────┘')
+      lines.push('────────────────────')
       lines.push('')
     })
     lines.push('Please prepare according to this schedule.')
@@ -466,6 +457,36 @@ export default function AIActions() {
     }
   }
 
+
+  const polishSelected = async () => {
+    const ids = Object.keys(selected).filter((k) => selected[k])
+    if (!ids.length) {
+      setMsg('Select one or more pending drafts below, then click AI Polish.')
+      return
+    }
+    setBusy(true)
+    setMsg('')
+    let ok = 0
+    let fail = 0
+    for (const id of ids) {
+      try {
+        await axios.post(`${API_BASE_URL}/ai/actions/${id}/polish`, {}, { headers: h() })
+        ok += 1
+      } catch {
+        try {
+          await axios.post(`${API_BASE_URL}/ai/ask/action`, { action: 'polish_action', actionId: id }, { headers: h() })
+          ok += 1
+        } catch {
+          fail += 1
+        }
+      }
+    }
+    setMsg(ok ? `AI Polish done on ${ok} draft(s).${fail ? ` ${fail} failed.` : ''} Token budget updated.` : 'AI Polish failed — backend polish endpoint may be unavailable.')
+    setSelected({})
+    await load()
+    setBusy(false)
+  }
+
   const generateFees = async (useAi = false) => {
     setBusy(true); setMsg('')
     try {
@@ -490,8 +511,16 @@ export default function AIActions() {
     setBusy(true); setMsg('')
     try {
       const res = await axios.post(`${API_BASE_URL}/ai/actions/monthly`, {}, { headers: h() })
-      const n = res.data.created ?? 0
-      setMsg(n ? `Monthly attendance drafts: ${n} (open Monthly reports tab)` : (res.data.message || 'No monthly drafts — need students with attendance + linked parents.'))
+      const n = Number(res.data.created ?? 0)
+      if (n > 0) {
+        setMsg(`Monthly reports: ${n} draft(s) ready under Monthly reports → Pending. Approve to send.`)
+      } else {
+        setMsg(
+          res.data.message && !/created/i.test(res.data.message)
+            ? res.data.message
+            : 'No monthly drafts created. Need: attendance records this month + student linked to a parent on SE Community.'
+        )
+      }
       setTypeFilter('monthly_attendance'); setStatus('pending'); setSelected({}); await load()
     } catch (err) { setMsg(err.response?.data?.error || 'Monthly failed') }
     finally { setBusy(false) }
@@ -501,8 +530,16 @@ export default function AIActions() {
     setBusy(true); setMsg('')
     try {
       const res = await axios.post(`${API_BASE_URL}/ai/actions/weekly`, {}, { headers: h() })
-      const n = res.data.created ?? 0
-      setMsg(n ? `Weekly summary drafts: ${n} (open Weekly reports tab)` : (res.data.message || 'No weekly drafts — need absences in last 7 days + linked parents.'))
+      const n = Number(res.data.created ?? 0)
+      if (n > 0) {
+        setMsg(`Weekly summaries: ${n} draft(s) ready under Weekly reports → Pending. Approve to send.`)
+      } else {
+        setMsg(
+          res.data.message && !/created/i.test(res.data.message)
+            ? res.data.message
+            : 'No weekly drafts created. Need: absences in last 7 days + student linked to a parent on SE Community.'
+        )
+      }
       setTypeFilter('weekly_summary'); setStatus('pending'); setSelected({}); await load()
     } catch (err) { setMsg(err.response?.data?.error || 'Weekly failed') }
     finally { setBusy(false) }
@@ -536,7 +573,16 @@ export default function AIActions() {
     finally { setBusy(false) }
   }
 
-  const visibleActions = actions.filter((a) => typeFilter === 'all' || a.type === typeFilter)
+  const typeMatches = (t) => {
+    if (typeFilter === 'all') return true
+    if (t === typeFilter) return true
+    if (typeFilter === 'weekly_summary' && (t === 'weekly' || t === 'weekly_summary')) return true
+    if (typeFilter === 'monthly_attendance' && (t === 'monthly' || t === 'monthly_attendance' || t === 'monthly_report')) return true
+    if (typeFilter === 'fee_reminder' && (t === 'fee' || t === 'fee_reminder')) return true
+    if (typeFilter === 'absence_today' && (t === 'absence' || t === 'absence_today')) return true
+    return false
+  }
+  const visibleActions = actions.filter((a) => typeMatches(a.type))
   const pendingIds = () => visibleActions.filter((a) => a.status === 'pending').map((a) => a._id)
   const selectAllPending = () => {
     const next = { ...selected }
@@ -616,13 +662,15 @@ export default function AIActions() {
         <div className="flex flex-wrap gap-2 mb-4">
           <button type="button" disabled={busy} onClick={() => generateFees(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>Generate fee drafts</button>
           <button type="button" disabled={busy} onClick={() => generateAbsences(false)} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0ea5e9' }}>Generate absence drafts</button>
+          <button type="button" disabled={busy || !Object.keys(selected).some((k) => selected[k])} onClick={polishSelected} className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50" style={{ background: '#db2777' }}>AI Polish</button>
           <button type="button" disabled={busy} onClick={weekly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#7c3aed' }}>Generate weekly summaries</button>
           <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Generate monthly reports</button>
         </div>
+        <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons (fee / absence / weekly / monthly). AI Polish and Ask AI use the token budget.</p>
         {usage && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Generates today</div><div className="font-bold">{usage.generates}/{usage.generateLimit}</div></div>
-            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Token budget (est.)</div><div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div></div>
+            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Generates today (all 4 buttons)</div><div className="font-bold">{usage.generates}/{usage.generateLimit}</div></div>
+            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Token budget (AI Polish / Ask AI)</div><div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div></div>
             <div className="rounded-xl p-3 bg-white border md:col-span-2 text-sm space-y-2">
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.autoApproveTemplates} onChange={(e) => saveSettings({ autoApproveTemplates: e.target.checked })} /> Auto-approve templates only (no AI)</label>
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.dailyAbsenceEnabled} onChange={(e) => saveSettings({ dailyAbsenceEnabled: e.target.checked })} /> Daily absence drafts enabled (schedule hour)</label>
