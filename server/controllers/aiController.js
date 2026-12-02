@@ -428,8 +428,11 @@ exports.askAi = async (req, res) => {
     }
 
     if (!planAllows(school.plan, 'ai_ask') && !planAllows(school.plan, 'ai_insights')) {
-      // Allow Ask on plans that have ai_insights at minimum; premium preferred for full
-      // User plan: starter has quotas too - open Ask for any plan with dailyAiQuota > 0
+      return res.status(403).json({
+        error: 'Ask AI / Insights are locked on your plan. Upgrade or ask CEO to open access.',
+        code: 'AI_PLAN_LOCKED',
+        locked: true,
+      });
     }
 
     const planKey = effectivePlanKey(school.plan);

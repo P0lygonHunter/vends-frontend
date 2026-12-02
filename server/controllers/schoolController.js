@@ -7,7 +7,7 @@ const { signToken } = require('../middleware/auth');
 const { sanitizeSchoolBody, sanitizeEmail, isValidEmail, sanitizeString } = require('../middleware/sanitize');
 const { sendOtpEmail } = require('../services/emailService');
 const { getPricingDoc, studentLimitForPlan, teacherLimitForPlan } = require('../config/plans');
-const { featuresForSchoolPlan, effectivePlanKey, chatCapsForPlan } = require('../config/moduleAccess');
+const { featuresForSchoolPlan, featuresForSchoolPlanAsync, effectivePlanKey, chatCapsForPlan } = require('../config/moduleAccess');
 const { applyPlatformToFeatures } = require('../services/platformModuleService');
 const { getLifecycle } = require('../config/subscriptionLifecycle');
 
@@ -407,7 +407,7 @@ exports.checkSchool = async (req, res) => {
       graceDays: life.graceDays,
       purgeDays: life.purgeDays,
       daysPastExpiry: life.daysPastExpiry,
-      planFeatures: await applyPlatformToFeatures(featuresForSchoolPlan(school.plan)),
+      planFeatures: await applyPlatformToFeatures(await featuresForSchoolPlanAsync(school.plan)),
       effectivePlan: effectivePlanKey(school.plan),
       chatCaps: chatCapsForPlan(school.plan),
     });

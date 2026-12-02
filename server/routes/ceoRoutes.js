@@ -3,6 +3,7 @@ const router = express.Router();
 
 const {
   getAiPlatformConfig, getPlatformModules, updatePlatformModules,
+  getPlatformSettings, updatePlatformSettings,
   updateAiPlatformConfig,
   getSchoolAiQuota,
   updateSchoolAiQuota,
@@ -80,6 +81,10 @@ router.post('/ai-config/clear-school-overrides', clearAllSchoolAiQuotaOverrides)
 // Platform module visibility (hide modules site-wide)
 router.get('/platform-modules', getPlatformModules);
 router.patch('/platform-modules', updatePlatformModules);
+
+// Plan Access Control + Grace Period (single source of truth)
+router.get('/platform-settings', getPlatformSettings);
+router.patch('/platform-settings', updatePlatformSettings);
 
 // Payment methods
 router.get('/payment-methods', listPaymentMethods);

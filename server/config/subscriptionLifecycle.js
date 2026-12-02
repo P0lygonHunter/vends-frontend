@@ -2,12 +2,34 @@
  * Subscription lifecycle after expiryDate:
  *  0 … GRACE_DAYS-1  → soft lock (read-only + renew modal), still can pay
  *  >= GRACE_DAYS     → hard block (blocked=true via cron)
- *  >= PURGE_DAYS     → delete ALL operational data (keep only school login shell:
- *                       adminEmail, password, schoolName, plan/expiry metadata for CEO)
- * Default: grace 7 days, purge on day 10 past expiry (3 days after grace ends).
+ *  >= PURGE_DAYS     → delete ALL operational data (keep only school login shell)
+ *
+ * Defaults now 3 grace + 4 purge (CEO can change via Platform Settings).
+ * Values are loaded from PlatformSettings DB when available.
  */
-const GRACE_DAYS = Math.max(1, Number(process.env.SUBSCRIPTION_GRACE_DAYS) || 7);
-const PURGE_DAYS = Math.max(GRACE_DAYS + 1, Number(process.env.SUBSCRIPTION_PURGE_DAYS) || 10);
+let _cache = { graceDays: 3, purgeDays: 4, loadedAt: 0 };
+const CACHE_MS = 30_000;
+
+async function loadGraceFromDb() {
+  try {
+    const PlatformSettings = require('../models/PlatformSettings');
+    const doc = await PlatformSettings.getOrCreate();
+    const grace = Math.max(0, Math.min(90, Number(doc.graceDays) || 3));
+    const purge = Math.max(grace + 1, Math.min(120, Number(doc.purgeDays) || 4));
+    _cache = { graceDays: grace, purgeDays: purge, loadedAt: Date.now() };
+    return _cache;
+  } catch (err) {
+    console.error('[subscriptionLifecycle] loadGraceFromDb', err.message);
+    return _cache;
+  }
+}
+
+async function getGraceConfig() {
+  if (Date.now() - _cache.loadedAt > CACHE_MS) {
+    await loadGraceFromDb();
+  }
+  return { graceDays: _cache.graceDays, purgeDays: _cache.purgeDays };
+}
 
 function daysPastExpiry(expiryDate, now = new Date()) {
   if (!expiryDate) return 0;
@@ -18,7 +40,15 @@ function daysPastExpiry(expiryDate, now = new Date()) {
   return Math.floor(ms / (24 * 60 * 60 * 1000));
 }
 
-function getLifecycle(school, now = new Date()) {
+/**
+ * @param {object} school
+ * @param {Date} [now]
+ * @param {{ graceDays?: number, purgeDays?: number }} [cfg] optional override (from getGraceConfig)
+ */
+function getLifecycle(school, now = new Date(), cfg = null) {
+  const GRACE_DAYS = Math.max(0, Number(cfg?.graceDays ?? _cache.graceDays) || 3);
+  const PURGE_DAYS = Math.max(GRACE_DAYS + 1, Number(cfg?.purgeDays ?? _cache.purgeDays) || 4);
+
   const expiryDate = school?.expiryDate;
   const expired = Boolean(expiryDate && now > new Date(expiryDate));
   const past = daysPastExpiry(expiryDate, now);
@@ -37,13 +67,19 @@ function getLifecycle(school, now = new Date()) {
     purgeDays: PURGE_DAYS,
     shouldBlock: pastGrace && !school?.blocked,
     shouldPurge,
-    softLock: expired && !pastGrace, // still in grace or just expired
+    softLock: expired && !pastGrace,
   };
 }
+
+// Legacy sync exports (fallback values until first DB load)
+const GRACE_DAYS = 3;
+const PURGE_DAYS = 4;
 
 module.exports = {
   GRACE_DAYS,
   PURGE_DAYS,
   daysPastExpiry,
   getLifecycle,
+  getGraceConfig,
+  loadGraceFromDb,
 };

@@ -765,7 +765,7 @@ exports.updateSchoolAiQuota = async (req, res) => {
     if (!school) return res.status(404).json({ error: 'School not found' });
     const body = req.body || {};
     const ov = school.aiQuotaOverrides || {};
-    for (const k of ['dailyInsightsQuota', 'dailyAskQuota', 'dailySearchQuota', 'dailyAiQuota']) {
+    for (const k of ['dailyInsightsQuota', 'dailyAskQuota', 'dailySearchQuota', 'dailyAiQuota', 'dailyTokenBag']) {
       if (body[k] === null || body[k] === '') ov[k] = null;
       else if (body[k] != null) ov[k] = Math.max(0, Number(body[k]) || 0);
     }
@@ -791,6 +791,7 @@ exports.clearAllSchoolAiQuotaOverrides = async (req, res) => {
             dailyAskQuota: null,
             dailySearchQuota: null,
             dailyAiQuota: null,
+            dailyTokenBag: null,
           },
         },
       }
@@ -1012,5 +1013,117 @@ exports.updatePlatformModules = async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to save modules' });
+  }
+};
+
+// ─── Plan Access + Grace Period (Platform Settings) ─────────────────────────
+
+exports.getPlatformSettings = async (req, res) => {
+  try {
+    const PlatformSettings = require('../models/PlatformSettings');
+    const { invalidateFeatureCache } = require('../config/moduleAccess');
+    const doc = await PlatformSettings.getOrCreate();
+    const features = {};
+    if (doc.features && typeof doc.features.entries === 'function') {
+      for (const [k, v] of doc.features.entries()) {
+        features[k] = {
+          starter: Boolean(v?.starter),
+          standard: Boolean(v?.standard),
+          premium: Boolean(v?.premium),
+        };
+      }
+    } else {
+      Object.assign(features, PlatformSettings.DEFAULT_FEATURES);
+    }
+    // Merge defaults for any missing keys
+    for (const [k, v] of Object.entries(PlatformSettings.DEFAULT_FEATURES)) {
+      if (!features[k]) features[k] = { ...v };
+    }
+    res.json({
+      graceDays: Number(doc.graceDays) || 3,
+      purgeDays: Number(doc.purgeDays) || 4,
+      features,
+      customModules: doc.customModules || [],
+      defaults: PlatformSettings.DEFAULT_FEATURES,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to load platform settings' });
+  }
+};
+
+exports.updatePlatformSettings = async (req, res) => {
+  try {
+    const PlatformSettings = require('../models/PlatformSettings');
+    const { invalidateFeatureCache, loadFeatureMatrix } = require('../config/moduleAccess');
+    const { loadGraceFromDb } = require('../config/subscriptionLifecycle');
+    const doc = await PlatformSettings.getOrCreate();
+    const body = req.body || {};
+
+    if (body.graceDays != null) {
+      doc.graceDays = Math.max(0, Math.min(90, Number(body.graceDays) || 0));
+    }
+    if (body.purgeDays != null) {
+      const g = body.graceDays != null ? Number(body.graceDays) : doc.graceDays;
+      doc.purgeDays = Math.max(Number(g) + 1, Math.min(120, Number(body.purgeDays) || Number(g) + 1));
+    }
+
+    if (body.features && typeof body.features === 'object') {
+      const next = {};
+      // Start from defaults
+      for (const [k, v] of Object.entries(PlatformSettings.DEFAULT_FEATURES)) {
+        next[k] = { ...v };
+      }
+      for (const [k, v] of Object.entries(body.features)) {
+        if (!k || typeof v !== 'object') continue;
+        next[k] = {
+          starter: Boolean(v.starter),
+          standard: Boolean(v.standard),
+          premium: Boolean(v.premium),
+        };
+      }
+      doc.features = next;
+      doc.markModified('features');
+    }
+
+    if (Array.isArray(body.customModules)) {
+      doc.customModules = body.customModules
+        .filter((m) => m && m.key && m.label)
+        .slice(0, 40)
+        .map((m) => ({
+          key: String(m.key).trim().replace(/\s+/g, '_').toLowerCase().slice(0, 40),
+          label: String(m.label).trim().slice(0, 80),
+          path: String(m.path || '').trim().slice(0, 120),
+          starter: Boolean(m.starter),
+          standard: m.standard !== false,
+          premium: m.premium !== false,
+        }));
+    }
+
+    await doc.save();
+    invalidateFeatureCache();
+    await loadFeatureMatrix();
+    await loadGraceFromDb();
+
+    const features = {};
+    if (doc.features && typeof doc.features.entries === 'function') {
+      for (const [k, v] of doc.features.entries()) {
+        features[k] = {
+          starter: Boolean(v?.starter),
+          standard: Boolean(v?.standard),
+          premium: Boolean(v?.premium),
+        };
+      }
+    }
+
+    res.json({
+      message: 'Platform settings saved — plan access & grace period live',
+      graceDays: doc.graceDays,
+      purgeDays: doc.purgeDays,
+      features,
+      customModules: doc.customModules || [],
+    });
+  } catch (err) {
+    console.error('[updatePlatformSettings]', err);
+    res.status(500).json({ error: err.message || 'Failed to save platform settings' });
   }
 };

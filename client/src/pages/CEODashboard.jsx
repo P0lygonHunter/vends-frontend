@@ -74,6 +74,10 @@ export default function CEODashboard() {
   const [pricingError, setPricingError] = useState('')
   const [aiConfig, setAiConfig] = useState(null)
   const [aiForm, setAiForm] = useState(null)
+  const [planAccessForm, setPlanAccessForm] = useState(null)
+  const [planAccessSaving, setPlanAccessSaving] = useState(false)
+  const [planAccessMsg, setPlanAccessMsg] = useState('')
+  const [newCustomModule, setNewCustomModule] = useState({ key: '', label: '', path: '' })
   const [aiSaving, setAiSaving] = useState(false)
   const [aiClearOverridesBusy, setAiClearOverridesBusy] = useState(false)
   const [aiError, setAiError] = useState('')
@@ -114,6 +118,7 @@ export default function CEODashboard() {
     if (activePage === 'methods') fetchPaymentMethods()
     if (activePage === 'pricing') fetchPricing()
     if (activePage === 'ai-control') fetchAiConfig()
+    if (activePage === 'plan-access') fetchPlanAccess()
     if (activePage === 'storage') fetchPlatformStorage()
     if (activePage === 'modules') fetchPlatformModules()
   }, [activePage])
@@ -530,6 +535,86 @@ export default function CEODashboard() {
     } catch (err) {
       setAiError(err.response?.data?.error || 'Failed to load AI config')
     }
+  }
+
+  const fetchPlanAccess = async () => {
+    setPlanAccessMsg('')
+    try {
+      const res = await axios.get(`${API_BASE_URL}/ceo/platform-settings`)
+      setPlanAccessForm({
+        graceDays: res.data.graceDays ?? 3,
+        purgeDays: res.data.purgeDays ?? 4,
+        features: res.data.features || {},
+        customModules: res.data.customModules || [],
+      })
+    } catch (err) {
+      setPlanAccessMsg(err.response?.data?.error || 'Failed to load plan access')
+    }
+  }
+
+  const savePlanAccess = async () => {
+    if (!planAccessForm) return
+    setPlanAccessSaving(true)
+    setPlanAccessMsg('')
+    try {
+      const res = await axios.patch(`${API_BASE_URL}/ceo/platform-settings`, {
+        graceDays: Number(planAccessForm.graceDays),
+        purgeDays: Number(planAccessForm.purgeDays),
+        features: planAccessForm.features,
+        customModules: planAccessForm.customModules,
+      })
+      setPlanAccessForm({
+        graceDays: res.data.graceDays,
+        purgeDays: res.data.purgeDays,
+        features: res.data.features || {},
+        customModules: res.data.customModules || [],
+      })
+      showToast(res.data.message || 'Plan access & grace saved')
+      setPlanAccessMsg('Saved — live on website now')
+    } catch (err) {
+      setPlanAccessMsg(err.response?.data?.error || 'Save failed')
+    } finally {
+      setPlanAccessSaving(false)
+    }
+  }
+
+  const toggleFeaturePlan = (featKey, planKey) => {
+    if (!planAccessForm) return
+    const cur = planAccessForm.features?.[featKey] || { starter: false, standard: false, premium: false }
+    setPlanAccessForm({
+      ...planAccessForm,
+      features: {
+        ...planAccessForm.features,
+        [featKey]: { ...cur, [planKey]: !cur[planKey] },
+      },
+    })
+  }
+
+  const addCustomModule = () => {
+    if (!planAccessForm) return
+    const key = (newCustomModule.key || '').trim().replace(/\s+/g, '_').toLowerCase()
+    const label = (newCustomModule.label || '').trim()
+    if (!key || !label) {
+      setPlanAccessMsg('Module key and label required')
+      return
+    }
+    if ((planAccessForm.customModules || []).some((m) => m.key === key) || planAccessForm.features?.[key]) {
+      setPlanAccessMsg('Module key already exists')
+      return
+    }
+    setPlanAccessForm({
+      ...planAccessForm,
+      features: {
+        ...planAccessForm.features,
+        [key]: { starter: false, standard: true, premium: true },
+      },
+      customModules: [
+        ...(planAccessForm.customModules || []),
+        { key, label, path: (newCustomModule.path || '').trim(), starter: false, standard: true, premium: true },
+      ],
+    })
+    setNewCustomModule({ key: '', label: '', path: '' })
+    setPlanAccessMsg('Module added — click Save to apply')
   }
 
 
@@ -995,6 +1080,11 @@ export default function CEODashboard() {
       id: 'modules',
       icon: '🧩',
       label: 'Modules'
+    },
+    {
+      id: 'plan-access',
+      icon: '🛡️',
+      label: 'Plan Access'
     },
     {
       id: 'ai-control',
@@ -2482,6 +2572,99 @@ Promo label</label>
                 </div>
               )}
 
+              {/* PLAN ACCESS + GRACE PERIOD */}
+              {activePage === 'plan-access' && (
+                <div className="max-w-5xl space-y-6">
+                  <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
+                    <h3 className="font-bold text-lg mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Plan Access Control</h3>
+                    <p className="text-sm mb-4" style={{ color: '#64748b' }}>
+                      Single source of truth. Jo yahan set hoga wahi website + backend enforce karega. Bypass nahi hoga.
+                    </p>
+                    {planAccessMsg && (
+                      <div className="mb-4 text-sm px-3 py-2 rounded-xl" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{planAccessMsg}</div>
+                    )}
+                    {!planAccessForm ? (
+                      <p className="text-sm text-slate-500">Loading…</p>
+                    ) : (
+                      <>
+                        <h4 className="font-bold text-sm mb-2">Grace Period (after expiry)</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+                          <div>
+                            <label className="block text-xs font-bold text-slate-500 mb-1">Soft-lock days (view + pay allowed)</label>
+                            <input type="number" min={0} max={90}
+                              value={planAccessForm.graceDays}
+                              onChange={(e) => setPlanAccessForm({ ...planAccessForm, graceDays: e.target.value })}
+                              className="w-full px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-slate-500 mb-1">Data purge day (must be &gt; soft-lock)</label>
+                            <input type="number" min={1} max={120}
+                              value={planAccessForm.purgeDays}
+                              onChange={(e) => setPlanAccessForm({ ...planAccessForm, purgeDays: e.target.value })}
+                              className="w-full px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                          </div>
+                        </div>
+                        <p className="text-xs mb-6" style={{ color: '#94a3b8' }}>
+                          Default: soft-lock 3 days, purge on day 4. Pending payment hone pe data delete nahi hota.
+                        </p>
+
+                        <h4 className="font-bold text-sm mb-2">Module access by plan</h4>
+                        <div className="overflow-x-auto mb-4 rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr style={{ background: '#f8fafc', color: '#64748b' }}>
+                                <th className="text-left px-3 py-2">Feature / Module</th>
+                                <th className="text-center px-2 py-2">Starter</th>
+                                <th className="text-center px-2 py-2">Standard</th>
+                                <th className="text-center px-2 py-2">Premium</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {Object.keys(planAccessForm.features || {}).sort().map((feat) => (
+                                <tr key={feat} style={{ borderTop: '1px solid #e2e8f0' }}>
+                                  <td className="px-3 py-2 font-mono text-xs">{feat}</td>
+                                  {['starter', 'standard', 'premium'].map((pk) => (
+                                    <td key={pk} className="text-center px-2 py-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={Boolean(planAccessForm.features?.[feat]?.[pk])}
+                                        onChange={() => toggleFeaturePlan(feat, pk)}
+                                      />
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <h4 className="font-bold text-sm mb-2">Add custom module</h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-4">
+                          <input placeholder="key e.g. library" value={newCustomModule.key}
+                            onChange={(e) => setNewCustomModule({ ...newCustomModule, key: e.target.value })}
+                            className="px-3 py-2 rounded-xl border text-sm font-mono" style={{ borderColor: '#e2e8f0' }} />
+                          <input placeholder="Label" value={newCustomModule.label}
+                            onChange={(e) => setNewCustomModule({ ...newCustomModule, label: e.target.value })}
+                            className="px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                          <input placeholder="Path /library (optional)" value={newCustomModule.path}
+                            onChange={(e) => setNewCustomModule({ ...newCustomModule, path: e.target.value })}
+                            className="px-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                          <button type="button" onClick={addCustomModule}
+                            className="px-4 py-2 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>
+                            + Add module
+                          </button>
+                        </div>
+
+                        <button type="button" disabled={planAccessSaving} onClick={savePlanAccess}
+                          className="px-6 py-3 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>
+                          {planAccessSaving ? 'Saving…' : 'Save Plan Access & Grace'}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* AI CONTROL */}
               {activePage === 'ai-control' && (
                 <div className="max-w-3xl">
@@ -2590,7 +2773,11 @@ Promo label</label>
                                   {['dailyInsightsQuota', 'dailyAskQuota', 'dailySearchQuota', 'dailyTokenBag'].map((field) => (
                                     <td key={field} className="py-2">
                                       <input type="number" min="0"
-                                        value={aiForm.planQuotas?.[plan]?.[field] ?? aiForm.planQuotas?.[plan]?.dailyAiQuota ?? ''}
+                                        value={
+                                          aiForm.planQuotas?.[plan]?.[field] != null && aiForm.planQuotas?.[plan]?.[field] !== ''
+                                            ? aiForm.planQuotas[plan][field]
+                                            : ''
+                                        }
                                         onChange={(e) => setAiForm({
                                           ...aiForm,
                                           planQuotas: {
@@ -2602,7 +2789,10 @@ Promo label</label>
                                             },
                                           },
                                         })}
-                                        className="w-24 px-2 py-1 rounded-lg border text-sm" style={{ borderColor: '#e2e8f0' }} />
+                                        className={field === 'dailyTokenBag' ? 'w-28 px-2 py-1 rounded-lg border text-sm' : 'w-24 px-2 py-1 rounded-lg border text-sm'}
+                                        style={{ borderColor: '#e2e8f0' }}
+                                        placeholder={field === 'dailyTokenBag' ? 'e.g. 10000' : ''}
+                                      />
                                     </td>
                                   ))}
                                 </tr>

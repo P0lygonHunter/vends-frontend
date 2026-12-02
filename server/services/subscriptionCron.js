@@ -1,6 +1,8 @@
 const School = require('../models/School');
-const { getLifecycle, GRACE_DAYS, PURGE_DAYS } = require('../config/subscriptionLifecycle');
+const Payment = require('../models/Payment');
+const { getLifecycle, getGraceConfig } = require('../config/subscriptionLifecycle');
 
+/** Collections wiped on purge — Payment is intentionally EXCLUDED (kept for audit + pending safety). */
 const COLLECTIONS = [
   'Student',
   'Teacher',
@@ -24,7 +26,7 @@ const COLLECTIONS = [
   'Message',
   'LoginLog',
   'Invoice',
-  'Payment',
+  // Payment intentionally NOT deleted — pending payments must survive
 ];
 
 function model(name) {
@@ -51,13 +53,34 @@ async function purgeSchoolData(schoolId) {
 }
 
 /**
+ * True if school has a payment still waiting CEO action.
+ * Pending payment blocks hard purge so school is not wiped while money is in flight.
+ */
+async function hasPendingPayment(schoolId) {
+  const count = await Payment.countDocuments({
+    schoolId,
+    status: { $in: ['pending', 'Pending', 'submitted', 'Submitted', 'awaiting', 'Awaiting'] },
+  });
+  return count > 0;
+}
+
+/**
  * Run one lifecycle pass:
  * 1) Past grace → blocked=true
  * 2) Past purge days → delete operational data + mark purgedAt
+ *    UNLESS a pending payment exists (safety — never wipe while payment is pending)
  */
 async function runSubscriptionLifecycle() {
   const now = new Date();
-  const summary = { blocked: 0, purged: 0, errors: [] };
+  const cfg = await getGraceConfig();
+  const summary = {
+    blocked: 0,
+    purged: 0,
+    purgeSkippedPendingPayment: 0,
+    graceDays: cfg.graceDays,
+    purgeDays: cfg.purgeDays,
+    errors: [],
+  };
 
   const schools = await School.find({
     isActive: true,
@@ -66,23 +89,36 @@ async function runSubscriptionLifecycle() {
 
   for (const school of schools) {
     try {
-      const life = getLifecycle(school, now);
+      const life = getLifecycle(school, now, cfg);
 
       if (life.pastGrace && !school.blocked) {
         school.blocked = true;
-        school.blockedReason = `Subscription ended; grace period of ${GRACE_DAYS} days expired. Renew via support/CEO.`;
+        school.blockedReason = `Subscription ended; grace period of ${cfg.graceDays} days expired. Renew via support/CEO.`;
         await school.save();
         summary.blocked += 1;
       }
 
       if (life.shouldPurge) {
+        const pending = await hasPendingPayment(school._id);
+        if (pending) {
+          summary.purgeSkippedPendingPayment += 1;
+          // Keep blocked, do not purge while payment is pending CEO review
+          if (!school.blocked) {
+            school.blocked = true;
+            school.blockedReason =
+              `Subscription past purge window but pending payment exists — data retained until payment is resolved.`;
+            await school.save();
+          }
+          continue;
+        }
+
         const deleted = await purgeSchoolData(school._id);
         school.purgedAt = now;
         school.blocked = true;
         school.isActive = false;
         school.blockedReason =
           school.blockedReason ||
-          `Operational data deleted after ${PURGE_DAYS} days past expiry. Only login credentials remain. Contact support after payment to restore access.`;
+          `Operational data deleted after ${cfg.purgeDays} days past expiry. Only login credentials remain. Contact support after payment to restore access.`;
         school.markModified('blockedReason');
         await school.save();
         summary.purged += 1;
@@ -99,4 +135,6 @@ async function runSubscriptionLifecycle() {
 module.exports = {
   runSubscriptionLifecycle,
   purgeSchoolData,
+  hasPendingPayment,
+  COLLECTIONS,
 };

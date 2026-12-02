@@ -26,7 +26,7 @@ const FEATURES = {
   assignments: ['starter', 'standard', 'premium'],
   subjects: ['starter', 'standard', 'premium'],
   academic_years: ['starter', 'standard', 'premium'],
-  chat: ['standard', 'premium'],
+  chat: ['starter', 'standard', 'premium'],
   chat_attachments: ['standard', 'premium'],
   chat_voice: ['standard', 'premium'],
   chat_emoji: ['starter', 'standard', 'premium'],
@@ -38,6 +38,10 @@ const FEATURES = {
   reports: ['standard', 'premium'],
   broadcast: ['starter', 'standard', 'premium'],
   financial_basic: ['standard', 'premium'],
+  // AI locked on Starter (CEO Plan Access can open later)
+  ai_actions: ['standard', 'premium'],
+  ai_ask: ['standard', 'premium'],
+  ai_insights: ['standard', 'premium'],
   financial_full: ['premium'],
   payroll: ['premium'],
   advanced_reports: ['premium'],
@@ -45,7 +49,7 @@ const FEATURES = {
 
 const PATH_FEATURE = {
   '/dashboard': 'core',
-  '/ai-actions': 'core',
+  '/ai-actions': 'ai_actions',
   '/academic-years': 'academic_years',
   '/classes': 'classes',
   '/students': 'students',

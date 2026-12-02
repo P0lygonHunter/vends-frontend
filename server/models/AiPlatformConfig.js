@@ -21,6 +21,7 @@ const PlanQuotaSchema = new mongoose.Schema({
   dailyInsightsQuota: { type: Number, default: 10 },
   dailyAskQuota: { type: Number, default: 15 },
   dailySearchQuota: { type: Number, default: 5 },
+  dailyTokenBag: { type: Number, default: 10000 },
 }, { _id: false });
 
 const AiPlatformConfigSchema = new mongoose.Schema({
@@ -41,19 +42,27 @@ const AiPlatformConfigSchema = new mongoose.Schema({
   planQuotas: {
     free_trial: {
       type: PlanQuotaSchema,
-      default: () => ({ dailyAiQuota: 10, dailyInsightsQuota: 5, dailyAskQuota: 5, dailySearchQuota: 2 }),
+      default: () => ({
+        dailyAiQuota: 10, dailyInsightsQuota: 5, dailyAskQuota: 5, dailySearchQuota: 2, dailyTokenBag: 5000,
+      }),
     },
     starter: {
       type: PlanQuotaSchema,
-      default: () => ({ dailyAiQuota: 25, dailyInsightsQuota: 10, dailyAskQuota: 15, dailySearchQuota: 5 }),
+      default: () => ({
+        dailyAiQuota: 25, dailyInsightsQuota: 10, dailyAskQuota: 15, dailySearchQuota: 5, dailyTokenBag: 10000,
+      }),
     },
     standard: {
       type: PlanQuotaSchema,
-      default: () => ({ dailyAiQuota: 60, dailyInsightsQuota: 20, dailyAskQuota: 40, dailySearchQuota: 15 }),
+      default: () => ({
+        dailyAiQuota: 60, dailyInsightsQuota: 20, dailyAskQuota: 40, dailySearchQuota: 15, dailyTokenBag: 20000,
+      }),
     },
     premium: {
       type: PlanQuotaSchema,
-      default: () => ({ dailyAiQuota: 140, dailyInsightsQuota: 40, dailyAskQuota: 100, dailySearchQuota: 30 }),
+      default: () => ({
+        dailyAiQuota: 140, dailyInsightsQuota: 40, dailyAskQuota: 100, dailySearchQuota: 30, dailyTokenBag: 40000,
+      }),
     },
   },
   monthlySoftCapUsd: { type: Number, default: 5 },

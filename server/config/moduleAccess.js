@@ -2,31 +2,27 @@
  * Module access by subscription plan.
  * free_trial = full Premium feature set for the trial window.
  * Legacy lite → starter, zk → premium (via normalizePlanKey).
+ *
+ * Feature matrix is loaded from PlatformSettings (CEO Plan Access Control).
+ * Fallback FEATURES used if DB unavailable.
  */
 
-/** Local normalize — avoid requiring plans.js (pulls mongoose/Pricing). */
 function normalizePlanKey(plan) {
   if (plan === 'free_trial') return 'premium';
   if (plan === 'lite') return 'starter';
   if (plan === 'zk') return 'premium';
   if (plan === 'starter' || plan === 'standard' || plan === 'premium') return plan;
-  // Missing plan must never grant premium (loading / bad data)
   return 'starter';
 }
 
-/** Rank: higher includes lower tiers for comparison helpers */
 const PLAN_RANK = {
   starter: 1,
   standard: 2,
   premium: 3,
 };
 
-/**
- * Feature keys used by requireModuleAccess / frontend locks.
- * Keep in sync with Sidebar paths and route mounts.
- */
+/** Fallback matrix — AI locked on Starter */
 const FEATURES = {
-  // Core — all plans including Starter + trial
   core: ['starter', 'standard', 'premium'],
   students: ['starter', 'standard', 'premium'],
   teachers: ['starter', 'standard', 'premium'],
@@ -39,34 +35,30 @@ const FEATURES = {
   assignments: ['starter', 'standard', 'premium'],
   subjects: ['starter', 'standard', 'premium'],
   academic_years: ['starter', 'standard', 'premium'],
-  chat: ['starter', 'standard', 'premium'], // text all plans; media gated below
+  chat: ['starter', 'standard', 'premium'],
   chat_attachments: ['standard', 'premium'],
   chat_voice: ['standard', 'premium'],
   chat_emoji: ['starter', 'standard', 'premium'],
-
-  // Standard+
   digital_payment_verify: ['standard', 'premium'],
   exams: ['standard', 'premium'],
   test_generator: ['standard', 'premium'],
   date_sheet: ['standard', 'premium'],
   result_card: ['standard', 'premium'],
   reports: ['standard', 'premium'],
-  broadcast: ['starter', 'standard', 'premium'], // Admin announcements — all plans
+  broadcast: ['starter', 'standard', 'premium'],
   financial_basic: ['standard', 'premium'],
-
-  // AI (Vercel AI Gateway) — Standard+ insights; Ask AI Premium
-  ai_insights: ['starter', 'standard', 'premium'],
-  ai_ask: ['starter', 'standard', 'premium'],
-
-  // Premium only
-  financial_full: ['premium'], // payroll etc.
+  // AI — locked on Starter by default
+  ai_actions: ['standard', 'premium'],
+  ai_ask: ['standard', 'premium'],
+  ai_insights: ['standard', 'premium'],
+  financial_full: ['premium'],
   payroll: ['premium'],
   advanced_reports: ['premium'],
 };
 
-/** Path prefix → feature key for frontend route guards */
 const PATH_FEATURE = {
   '/dashboard': 'core',
+  '/ai-actions': 'ai_actions',
   '/academic-years': 'academic_years',
   '/classes': 'classes',
   '/students': 'students',
@@ -76,7 +68,7 @@ const PATH_FEATURE = {
   '/exams-results': 'exams',
   '/assignments': 'assignments',
   '/fees': 'basic_fees',
-  '/communication-center': 'broadcast', // page opens for broadcast; chat tab gated separately
+  '/communication-center': 'broadcast',
   '/financial-management': 'financial_basic',
   '/employees': 'payroll',
   '/payroll': 'payroll',
@@ -96,36 +88,113 @@ const PATH_FEATURE = {
   '/settings': 'core',
 };
 
-function effectivePlanKey(plan) {
-  return normalizePlanKey(plan);
-}
+let _featureCache = { map: null, loadedAt: 0 };
+const CACHE_MS = 20_000;
 
-function planAllows(plan, featureKey) {
-  const key = effectivePlanKey(plan);
-  const allowed = FEATURES[featureKey];
-  if (!allowed) return true; // unknown feature → allow (safe default)
-  return allowed.includes(key);
-}
-
-function featuresForSchoolPlan(plan) {
-  const key = effectivePlanKey(plan);
+function matrixToAllowedList(matrixObj) {
   const out = {};
-  for (const [feat, plans] of Object.entries(FEATURES)) {
-    out[feat] = plans.includes(key);
+  for (const [key, access] of Object.entries(matrixObj || {})) {
+    const allowed = [];
+    if (access.starter) allowed.push('starter');
+    if (access.standard) allowed.push('standard');
+    if (access.premium) allowed.push('premium');
+    out[key] = allowed;
   }
   return out;
 }
 
-function minPlanForFeature(featureKey) {
-  const allowed = FEATURES[featureKey] || [];
+async function loadFeatureMatrix() {
+  try {
+    const PlatformSettings = require('../models/PlatformSettings');
+    const doc = await PlatformSettings.getOrCreate();
+    let raw = {};
+    if (doc.features && typeof doc.features.entries === 'function') {
+      for (const [k, v] of doc.features.entries()) {
+        raw[k] = {
+          starter: Boolean(v?.starter),
+          standard: Boolean(v?.standard),
+          premium: Boolean(v?.premium),
+        };
+      }
+    } else if (doc.features && typeof doc.features === 'object') {
+      raw = { ...doc.features };
+    }
+    // Ensure defaults for known keys
+    const base = { ...PlatformSettings.DEFAULT_FEATURES, ...raw };
+    // Custom modules
+    for (const m of doc.customModules || []) {
+      if (m?.key) {
+        base[m.key] = {
+          starter: Boolean(m.starter),
+          standard: Boolean(m.standard),
+          premium: Boolean(m.premium),
+        };
+        if (m.path) PATH_FEATURE[m.path] = m.key;
+      }
+    }
+    _featureCache = { map: matrixToAllowedList(base), loadedAt: Date.now() };
+    return _featureCache.map;
+  } catch (err) {
+    console.error('[moduleAccess] loadFeatureMatrix', err.message);
+    _featureCache = { map: FEATURES, loadedAt: Date.now() };
+    return FEATURES;
+  }
+}
+
+async function getFeatureMap() {
+  if (!_featureCache.map || Date.now() - _featureCache.loadedAt > CACHE_MS) {
+    await loadFeatureMatrix();
+  }
+  return _featureCache.map || FEATURES;
+}
+
+function getFeatureMapSync() {
+  return _featureCache.map || FEATURES;
+}
+
+function effectivePlanKey(plan) {
+  return normalizePlanKey(plan);
+}
+
+function planAllows(plan, featureKey, featureMap = null) {
+  const key = effectivePlanKey(plan);
+  const map = featureMap || getFeatureMapSync();
+  const allowed = map[featureKey] || FEATURES[featureKey];
+  if (!allowed) return true;
+  return allowed.includes(key);
+}
+
+async function planAllowsAsync(plan, featureKey) {
+  const map = await getFeatureMap();
+  return planAllows(plan, featureKey, map);
+}
+
+function featuresForSchoolPlan(plan, featureMap = null) {
+  const key = effectivePlanKey(plan);
+  const map = featureMap || getFeatureMapSync();
+  const out = {};
+  const allKeys = new Set([...Object.keys(FEATURES), ...Object.keys(map)]);
+  for (const feat of allKeys) {
+    const allowed = map[feat] || FEATURES[feat] || [];
+    out[feat] = allowed.includes(key);
+  }
+  return out;
+}
+
+async function featuresForSchoolPlanAsync(plan) {
+  const map = await getFeatureMap();
+  return featuresForSchoolPlan(plan, map);
+}
+
+function minPlanForFeature(featureKey, featureMap = null) {
+  const map = featureMap || getFeatureMapSync();
+  const allowed = map[featureKey] || FEATURES[featureKey] || [];
   if (allowed.includes('starter')) return 'starter';
   if (allowed.includes('standard')) return 'standard';
   if (allowed.includes('premium')) return 'premium';
   return 'premium';
 }
 
-
-/** Chat media limits by effective plan key */
 function chatCapsForPlan(plan) {
   const key = effectivePlanKey(plan);
   if (key === 'starter') {
@@ -145,24 +214,28 @@ function chatCapsForPlan(plan) {
       image: true,
       audio: true,
       emoji: true,
-      maxImageChars: 700000, // ~500KB
-      maxAudioChars: 400000, // short clip ~60s webm rough
+      maxImageChars: 700000,
+      maxAudioChars: 400000,
       maxAudioSeconds: 60,
       imageMonthly: 100,
       audioMonthly: 200,
     };
   }
-  // premium + trial
   return {
     image: true,
     audio: true,
     emoji: true,
-    maxImageChars: 2800000, // ~2MB
+    maxImageChars: 2800000,
     maxAudioChars: 2500000,
     maxAudioSeconds: 300,
-    imageMonthly: null, // unlimited
+    imageMonthly: null,
     audioMonthly: null,
   };
+}
+
+/** Force refresh after CEO saves plan access */
+function invalidateFeatureCache() {
+  _featureCache = { map: null, loadedAt: 0 };
 }
 
 module.exports = {
@@ -171,7 +244,12 @@ module.exports = {
   PLAN_RANK,
   effectivePlanKey,
   planAllows,
+  planAllowsAsync,
   featuresForSchoolPlan,
+  featuresForSchoolPlanAsync,
   minPlanForFeature,
   chatCapsForPlan,
+  getFeatureMap,
+  loadFeatureMatrix,
+  invalidateFeatureCache,
 };

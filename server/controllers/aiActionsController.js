@@ -10,7 +10,7 @@ const { findOrCreateConversation, postMessage } = require('./chatController');
 const { getAiConfig } = require('../services/aiConfigService');
 const { ensureTokenBag, tokenBagLimit } = require('../services/aiTokenBag');
 const { chatCompletion, providersStatus } = require('../services/aiGateway');
-const { effectivePlanKey } = require('../config/moduleAccess');
+const { effectivePlanKey, planAllows } = require('../config/moduleAccess');
 
 const DEFAULT_GENERATES = { free_trial: 3, starter: 5, standard: 12, premium: 25 };
 
@@ -320,6 +320,13 @@ exports.generateActions = async (req, res) => {
     const schoolId = req.auth.schoolId;
     const school = await School.findById(schoolId);
     if (!school) return res.status(404).json({ error: 'School not found' });
+    if (!planAllows(school.plan, 'ai_actions')) {
+      return res.status(403).json({
+        error: 'AI Actions is locked on your plan. Upgrade or ask CEO to open access.',
+        code: 'AI_ACTIONS_LOCKED',
+        locked: true,
+      });
+    }
 
     const today = utcDateKey();
     resetActionCounters(school, today);
