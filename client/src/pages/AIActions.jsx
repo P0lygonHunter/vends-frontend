@@ -557,9 +557,12 @@ export default function AIActions() {
     const schoolId = localStorage.getItem('schoolId')
     const bodyText = String(action.body || '')
     const rollMatch = bodyText.match(/Roll\s*(\d+)/i) || bodyText.match(/\(Roll\s*(\d+)\)/i)
-    const roll = String(action.rollNumber || action.studentRoll || (rollMatch && rollMatch[1]) || '').trim()
+    const roll = String(action.rollNumber || action.studentRoll || action.meta?.rollNo || (rollMatch && rollMatch[1]) || '').trim()
     const sname = String(action.studentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-    const phone = String(action.parentPhone || '').replace(/\D/g, '')
+    let phones = [action.parentPhone]
+      .filter(Boolean)
+      .map((p) => String(p).replace(/\D/g, ''))
+      .filter((p) => p.length >= 7)
     try {
       const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
       const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
@@ -569,16 +572,20 @@ export default function AIActions() {
         students = Array.isArray(sr.data) ? sr.data : (sr.data?.students || [])
       } catch (_) {}
       const st = students.find((s) => {
-        if (roll && String(s.rollNumber || '') === roll) return true
         if (action.studentId && String(s._id) === String(action.studentId)) return true
+        if (roll && String(s.rollNumber || '') === roll) return true
         if (sname && String(s.name || '').toLowerCase().includes(sname)) return true
         return false
       })
-      const phones = [phone, st?.phone, st?.parentPhone, st?.fatherPhone]
-        .filter(Boolean)
-        .map((p) => String(p).replace(/\D/g, ''))
-        .filter((p) => p.length >= 7)
-      const fatherToken = String(st?.fatherName || st?.parentName || action.parentName || '')
+      if (st) {
+        ;[st.parentPhone, st.guardianPhone, st.fatherPhone, st.phone, st.contactPhone]
+          .filter(Boolean)
+          .forEach((p) => {
+            const d = String(p).replace(/\D/g, '')
+            if (d.length >= 7 && !phones.includes(d)) phones.push(d)
+          })
+      }
+      const fatherToken = String(st?.fatherName || st?.parentName || st?.guardianName || action.parentName || '')
         .toLowerCase()
         .split(/\s+/)
         .filter(Boolean)[0] || ''
@@ -586,8 +593,14 @@ export default function AIActions() {
         const cName = (c.name || '').toLowerCase()
         const preview = (c.lastMessagePreview || '').toLowerCase()
         const cPhone = String(c.phone || '').replace(/\D/g, '')
-        const linked = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : [])].map(String)
+        const linked = [
+          c.studentId,
+          c.linkedStudentId,
+          ...(Array.isArray(c.studentIds) ? c.studentIds : []),
+          ...(Array.isArray(c.linkedStudentIds) ? c.linkedStudentIds : []),
+        ].map(String)
         if (st?._id && linked.includes(String(st._id))) return true
+        if (action.studentId && linked.includes(String(action.studentId))) return true
         if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true
         if (fatherToken && fatherToken.length > 2 && cName.includes(fatherToken)) return true
         if (sname && sname.length > 2 && (cName.includes(sname) || preview.includes(sname))) return true
@@ -595,21 +608,33 @@ export default function AIActions() {
         return false
       })
       if (!match) return false
+      const participantId = match.participantId || match._id
+      if (!participantId) return false
       const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
         participantType: match.participantType || 'parent',
-        participantId: match.participantId,
+        participantId,
       })
-      const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
+      const conversationId =
+        openRes.data?.conversation?._id ||
+        openRes.data?.conversationId ||
+        openRes.data?._id
       if (!conversationId) return false
       await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, {
         text: action.body || '',
       })
-      // Best-effort mark action sent
       try {
-        await axios.post(`${API_BASE_URL}/ai/actions/${action._id}/approve`, { participantId: match.participantId }, { headers: h() })
+        await axios.post(
+          `${API_BASE_URL}/ai/actions/${action._id}/approve`,
+          { participantId, parentId: participantId },
+          { headers: h() }
+        )
       } catch (_) {
         try {
-          await axios.patch(`${API_BASE_URL}/ai/actions/${action._id}`, { status: 'sent' }, { headers: h() })
+          await axios.patch(
+            `${API_BASE_URL}/ai/actions/${action._id}`,
+            { status: 'sent', parentId: participantId, parentName: match.name || '', parentPhone: match.phone || '' },
+            { headers: h() }
+          )
         } catch (_) {}
       }
       return true

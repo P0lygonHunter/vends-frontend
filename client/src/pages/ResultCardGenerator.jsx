@@ -184,36 +184,71 @@ const sendResultToParent = async () => {
     const lines = buildResultMessage();
     setSendBusy(true);
     try {
+      const schoolId = localStorage.getItem('schoolId');
       const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } });
       const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || contactsRes?.data || []);
+      const sid = linkedStudentId || meta.studentId || '';
       const nameToken = String(meta.studentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || '';
-      const roll = String(meta.rollNo || '');
-      const phones = [meta.parentPhone, meta.phone, meta.fatherPhone].filter(Boolean).map((p) => String(p).replace(/\D/g, '')).filter((p) => p.length >= 7);
+      const fatherToken = String(meta.fatherName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || '';
+      const roll = String(meta.rollNo || '').trim();
+      // phones from load + student record (fee/absence use same parent phone)
+      let phones = [linkedParentPhone, meta.parentPhone, meta.phone, meta.fatherPhone]
+        .filter(Boolean)
+        .map((p) => String(p).replace(/\D/g, ''))
+        .filter((p) => p.length >= 7);
+      if (schoolId && (roll || sid)) {
+        try {
+          const sr = await axios.get(`${API_BASE_URL}/students/${schoolId}`);
+          const students = Array.isArray(sr.data) ? sr.data : (sr.data?.students || []);
+          const st = students.find(
+            (s) =>
+              (sid && String(s._id) === String(sid)) ||
+              (roll && String(s.rollNumber || '') === roll)
+          );
+          if (st) {
+            ;[st.parentPhone, st.guardianPhone, st.fatherPhone, st.phone, st.contactPhone]
+              .filter(Boolean)
+              .forEach((p) => {
+                const d = String(p).replace(/\D/g, '');
+                if (d.length >= 7 && !phones.includes(d)) phones.push(d);
+              });
+          }
+        } catch (_) {}
+      }
       const match = contacts.find((c) => {
         const cName = (c.name || '').toLowerCase();
         const cPhone = String(c.phone || '').replace(/\D/g, '');
-        const linkedIds = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : [])].map(String);
-        if (meta.studentId && linkedIds.includes(String(meta.studentId))) return true;
+        const linkedIds = [
+          c.studentId,
+          c.linkedStudentId,
+          ...(Array.isArray(c.studentIds) ? c.studentIds : []),
+          ...(Array.isArray(c.linkedStudentIds) ? c.linkedStudentIds : []),
+        ].map(String);
+        if (sid && linkedIds.includes(String(sid))) return true;
         if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true;
+        if (fatherToken && fatherToken.length > 2 && cName.includes(fatherToken)) return true;
         if (nameToken && nameToken.length > 2 && cName.includes(nameToken)) return true;
-        if (roll && cName.includes(roll.toLowerCase())) return true;
+        if (roll && (cName.includes(roll) || String(c.lastMessagePreview || '').includes(roll))) return true;
         return false;
       });
 
       const payload = {
         type: 'result_card',
         body: lines,
-        studentId: meta.studentId || null,
+        studentId: sid || null,
         studentName: meta.studentName || '',
         grade: meta.className || meta.grade || '',
         parentId: match?.participantId || match?._id || null,
         parentName: match?.name || '',
-        parentPhone: match?.phone || '',
-        groupKey: `result_card:${meta.studentId || meta.rollNo || Date.now()}`,
-        meta: { rollNo: meta.rollNo || '', examName: meta.examName || '' },
+        parentPhone: match?.phone || phones[0] || '',
+        groupKey: `result_card:${sid || roll || Date.now()}`,
+        meta: { rollNo: roll, examName: meta.examTitle || meta.examName || '' },
       };
       const res = await axios.post(`${API_BASE_URL}/ai/actions/queue`, payload);
-      alert(res.data?.message || 'Result message queued in AI Actions (Pending). Approve & send from there.');
+      const linkedNote = match
+        ? ` Parent: ${match.name || 'linked'}.`
+        : ' Warning: no parent match — Approve may need contact match.';
+      alert((res.data?.message || 'Result queued in AI Actions (Pending).') + linkedNote);
     } catch (err) {
       alert(err.response?.data?.error || err.message || 'Could not queue result message.');
     } finally {
