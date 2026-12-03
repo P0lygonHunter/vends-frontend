@@ -21,7 +21,7 @@ const cfg = {
 }
 
 const SHELL = `/* Synapse EduCore — PWA shell + installability (fetch required by Chrome) */
-const CACHE = 'synapse-shell-v3';
+const CACHE = 'synapse-shell-v4';
 const SHELL_URLS = ['/manifest.webmanifest', '/pwa-icon-192.png', '/pwa-icon-512.png', '/favicon-32.png', '/open'];
 
 self.addEventListener('install', (event) => {
@@ -62,13 +62,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // JS/CSS/assets: network-first (prevents white screen after deploys from stale bundles)
+  if (/\\.(js|css)$/i.test(url.pathname) || url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          try {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+            }
+          } catch (_) {}
+          return res;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
       return fetch(request)
         .then((res) => {
           try {
-            if (res && res.ok && /\\.(png|webmanifest|js|css|svg|woff2?)$/i.test(url.pathname)) {
+            if (res && res.ok && /\\.(png|webmanifest|svg|woff2?|ico)$/i.test(url.pathname)) {
               const copy = res.clone();
               caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
             }

@@ -1,14 +1,12 @@
-/* Synapse EduCore PWA — resilient shell cache (Phase 5A). */
-const CACHE = 'vends-shell-v2';
+/* Synapse EduCore PWA — network-first for app assets (avoid white-screen after deploys). */
+const CACHE = 'vends-shell-v3';
 const SHELL = ['/manifest.webmanifest', '/pwa-icon-192.png', '/pwa-icon-512.png', '/favicon-32.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE);
-      await Promise.all(
-        SHELL.map((url) => cache.add(url).catch(() => null))
-      );
+      await Promise.all(SHELL.map((url) => cache.add(url).catch(() => null)));
       await self.skipWaiting();
     })()
   );
@@ -29,6 +27,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api')) return;
 
+  // HTML navigations: always network-first
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).catch(() => caches.match('/manifest.webmanifest').then(() => fetch('/')))
@@ -36,18 +35,33 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request)
+  // JS/CSS: network-first so new deploys are not stuck on old bundle (white screen)
+  if (/\.(js|css)$/.test(url.pathname) || url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      fetch(request)
         .then((res) => {
-          if (res.ok && /\.(png|webmanifest|js|css)$/.test(url.pathname)) {
+          if (res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(request, copy));
+            caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Icons / static: cache-first
+  event.respondWith(
+    caches.match(request).then((cached) => {
+      if (cached) return cached;
+      return fetch(request).then((res) => {
+        if (res.ok && /\.(png|webmanifest|ico|svg)$/.test(url.pathname)) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+        }
+        return res;
+      });
     })
   );
 });

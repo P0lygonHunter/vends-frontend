@@ -135,18 +135,17 @@ export default function SubscriptionLockModal({ children }) {
           <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-2xl">
             <div className="text-center text-4xl mb-3">{hardLock ? '🚫' : '⚠️'}</div>
             <h2 className="text-xl font-bold text-center mb-2" style={{ fontFamily: 'Syne, sans-serif' }}>
-              {hardLock ? 'Account locked' : 'Trial / plan ended'}
+              {hardLock ? 'Account locked' : 'Subscription expired'}
             </h2>
             <p className="text-sm text-slate-600 text-center mb-4 leading-relaxed">
               {hardLock
                 ? info?.error ||
-                  'Your grace period has ended. The school account is locked until payment is approved or support extends access.'
-                : `Your trial or paid plan has ended. You have ${info?.graceDaysLeft ?? 0} day(s) of grace left. You can still view existing data and open Subscription to renew — adding, editing, or generating new records is locked.`}
+                  'Your grace period has ended. This school account is locked until payment is approved or support restores access. Only Subscription and account recovery remain available.'
+                : `Your plan has expired. ${info?.graceDaysLeft ?? 0} day(s) of read-only grace remain. You may view existing records and open Subscription to renew. Creating, editing, or deleting data is disabled until you renew.`}
             </p>
             {typeof info?.purgeDays === 'number' && !hardLock && (
               <p className="text-xs text-slate-500 text-center mb-4">
-                If you do not renew: access hard-locks after {info.graceDays} days, and operational data is permanently deleted on day{' '}
-                {info.purgeDays} after expiry. Only your login email and password are kept.
+                Without renewal: the account hard-locks after {info.graceDays} day(s) past expiry. On day {info.purgeDays}, operational data (students, fees, messages, and related records) is permanently deleted. Login credentials are retained.
               </p>
             )}
             <div className="flex flex-col gap-2">
@@ -164,7 +163,7 @@ export default function SubscriptionLockModal({ children }) {
                   onClick={dismissGrace}
                   className="w-full py-2.5 rounded-xl text-sm font-semibold border border-slate-200 text-slate-600"
                 >
-                  Continue viewing (read-only)
+                  Continue in read-only mode
                 </button>
               )}
               <button type="button" onClick={logout} className="w-full py-2 text-sm text-red-600 font-semibold">
