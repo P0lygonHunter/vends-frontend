@@ -8,7 +8,6 @@ const CHIPS = [
   { q: 'Which fees are pending?', label: 'Pending fees' },
   { q: 'Create fee reminder drafts for pending balances', label: 'Fee drafts' },
   { q: 'Create absence notice drafts for today', label: 'Absence drafts' },
-  { q: 'Draft an event announcement for the school', label: 'Event draft' },
 ]
 
 export default function AskAiDrawer({ open, onClose }) {

@@ -2582,8 +2582,8 @@ Promo label</label>
                       <div>
                         <h3 className="font-bold text-lg" style={{ fontFamily: 'Syne,sans-serif' }}>Grace Period</h3>
                         <p className="text-sm" style={{ color: '#92400e' }}>
-                          Subscription expire hone ke baad: soft-lock (dekh + pay) → phir block → phir data purge.
-                          Pending payment ho to data delete nahi hota.
+                          After subscription expiry: soft-lock (read-only + payment allowed) → hard block → data purge.
+                          Pending payments prevent data deletion until resolved.
                         </p>
                       </div>
                     </div>
@@ -2597,7 +2597,7 @@ Promo label</label>
                             value={planAccessForm.graceDays}
                             onChange={(e) => setPlanAccessForm({ ...planAccessForm, graceDays: e.target.value })}
                             className="w-full px-3 py-2.5 rounded-xl border text-sm font-semibold" style={{ borderColor: '#fcd34d' }} />
-                          <p className="text-xs mt-1" style={{ color: '#a8a29e' }}>School dekh sakti hai + payment submit kar sakti hai</p>
+                          <p className="text-xs mt-1" style={{ color: '#a8a29e' }}>School can view data and submit payment</p>
                         </div>
                         <div className="rounded-xl p-4 bg-white border" style={{ borderColor: '#fecaca' }}>
                           <label className="block text-xs font-bold mb-1" style={{ color: '#b91c1c' }}>Data purge day</label>
@@ -2615,7 +2615,8 @@ Promo label</label>
                   <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
                     <h3 className="font-bold text-lg mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Plan Access — modules</h3>
                     <p className="text-sm mb-4" style={{ color: '#64748b' }}>
-                      Tick = plan pe available. Starter pe AI locked by default. Communication: <strong>chat</strong> = Messages tab, <strong>broadcast</strong> = Broadcast tab (alag).
+                      Checked = available on that plan. AI modules are locked on Starter by default.
+                      Communication: <strong>chat</strong> = Messages tab, <strong>broadcast</strong> = Broadcast tab (independent).
                     </p>
                     {planAccessMsg && (
                       <div className="mb-4 text-sm px-3 py-2 rounded-xl" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{planAccessMsg}</div>

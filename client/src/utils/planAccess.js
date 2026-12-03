@@ -115,10 +115,21 @@ export function pathAllowed(plan, path, planFeatures) {
 /** CEO turned module off — hide completely (not 🔒). Plan still allows, but planFeatures says false. */
 export function isPlatformHiddenPath(plan, path, planFeatures) {
   if (!planFeatures) return false
+  const base = Object.keys(PATH_FEATURE)
+    .filter((p) => path === p || path.startsWith(p + '/'))
+    .sort((a, b) => b.length - a.length)[0]
+  // Communication Center: hide only when BOTH Messages and Broadcast are off
+  if (base === '/communication-center') {
+    const chatOff = planFeatures.chat === false
+    const broadcastOff = planFeatures.broadcast === false
+    if (!(chatOff && broadcastOff)) return false
+    // both off — hide if at least one would exist on plan table
+    return planAllows(plan, 'chat', null) || planAllows(plan, 'broadcast', null)
+  }
   const key = featureKeyForPath(path)
   if (!key) return false
   if (planFeatures[key] !== false) return false
-  // Plan table would allow → this false is from platform kill-switch
+  // Plan table would allow → this false is from platform kill-switch / CEO Plan Access
   return planAllows(plan, key, null)
 }
 

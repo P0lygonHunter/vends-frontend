@@ -26,10 +26,22 @@ export default function Dashboard() {
   const [askQ, setAskQ] = useState('')
   const [askA, setAskA] = useState('')
   const [askBusy, setAskBusy] = useState(false)
+  const [plan, setPlan] = useState(localStorage.getItem('plan') || 'starter')
+  const [planFeatures, setPlanFeatures] = useState(null)
 
   useEffect(() => {
     fetchData()
     fetchInsights()
+    // Live plan + CEO Plan Access flags
+    if (schoolId) {
+      axios.get(`${API_BASE_URL}/school/check/${schoolId}`).then((res) => {
+        if (res.data?.school?.plan) {
+          setPlan(res.data.school.plan)
+          try { localStorage.setItem('plan', res.data.school.plan) } catch (_) {}
+        }
+        if (res.data?.planFeatures) setPlanFeatures(res.data.planFeatures)
+      }).catch(() => {})
+    }
   }, [])
 
   const fetchInsights = async (refresh = false) => {
@@ -114,6 +126,10 @@ export default function Dashboard() {
 
   const colors = ['#0284c7','#ef4444','#10b981','#f59e0b','#7c3aed']
 
+  const canAskAi = planAllows(plan, 'ai_ask', planFeatures)
+  const canInsights = planAllows(plan, 'ai_insights', planFeatures)
+  const aiLockedUi = aiMeta.locked || !canInsights
+
   const statusStyle = (status) => {
     if (status === 'On Leave') return { background: '#fffbeb', color: '#d97706' }
     if (status === 'Suspended' || status === 'Absent') {
@@ -151,6 +167,7 @@ export default function Dashboard() {
               <h3 className="font-bold text-lg flex items-center gap-2" style={{ fontFamily: 'Syne,sans-serif', color: '#0f172a' }}>
                 <span style={{ color: '#0284c7' }}>✦</span> AI Insights
               </h3>
+              {canAskAi && (
               <button
                 type="button"
                 onClick={() => setAskOpen((v) => !v)}
@@ -159,6 +176,7 @@ export default function Dashboard() {
               >
                 ✦ Ask AI
               </button>
+              )}
             </div>
 
             <div
@@ -240,10 +258,11 @@ export default function Dashboard() {
               ))}
             </div>
 
+            {!aiLockedUi && (
             <div className="flex justify-end mb-4">
               <button
                 type="button"
-                disabled={aiMeta.loading || aiMeta.locked}
+                disabled={aiMeta.loading}
                 onClick={() => fetchInsights(true)}
                 className="text-xs font-bold px-4 py-2 rounded-xl border shadow-sm"
                 style={{ borderColor: '#7dd3fc', color: '#0369a1', background: '#e0f2fe' }}
@@ -251,6 +270,7 @@ export default function Dashboard() {
                 ↻ Refresh insights
               </button>
             </div>
+            )}
 
           </div>
 
@@ -366,7 +386,7 @@ export default function Dashboard() {
         <SiteFooter variant="dark" />
       </div>
     </div>
-      <AskAiDrawer open={askOpen} onClose={() => setAskOpen(false)} />
+      <AskAiDrawer open={askOpen && canAskAi} onClose={() => setAskOpen(false)} />
     </>
   )
 }

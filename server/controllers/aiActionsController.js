@@ -10,7 +10,7 @@ const { findOrCreateConversation, postMessage } = require('./chatController');
 const { getAiConfig } = require('../services/aiConfigService');
 const { ensureTokenBag, tokenBagLimit } = require('../services/aiTokenBag');
 const { chatCompletion, providersStatus } = require('../services/aiGateway');
-const { effectivePlanKey, planAllows } = require('../config/moduleAccess');
+const { effectivePlanKey, planAllows, planAllowsAsync } = require('../config/moduleAccess');
 
 const DEFAULT_GENERATES = { free_trial: 3, starter: 0, standard: 12, premium: 25 };
 
@@ -324,7 +324,7 @@ exports.generateActions = async (req, res) => {
     const schoolId = req.auth.schoolId;
     const school = await School.findById(schoolId);
     if (!school) return res.status(404).json({ error: 'School not found' });
-    if (!planAllows(school.plan, 'ai_actions')) {
+    if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
       return res.status(403).json({
         error: 'AI Actions is locked on your plan. Upgrade or ask CEO to open access.',
         code: 'AI_ACTIONS_LOCKED',
@@ -635,7 +635,7 @@ exports.polishAction = async (req, res) => {
     const schoolId = req.auth.schoolId;
     const school = await School.findById(schoolId);
     if (!school) return res.status(404).json({ error: 'School not found' });
-    if (!planAllows(school.plan, 'ai_actions') && !planAllows(school.plan, 'ai_ask')) {
+    if (!(await planAllowsAsync(school.plan, 'ai_actions')) && !(await planAllowsAsync(school.plan, 'ai_ask'))) {
       return res.status(403).json({
         error: 'AI Polish is locked on your plan.',
         code: 'AI_PLAN_LOCKED',

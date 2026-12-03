@@ -5,7 +5,7 @@ const Teacher = require('../models/Teacher');
 const Attendance = require('../models/Attendance');
 const FeeRecord = require('../models/FeeRecord');
 const StudentMark = require('../models/StudentMark');
-const { effectivePlanKey, planAllows } = require('../config/moduleAccess');
+const { effectivePlanKey, planAllows, planAllowsAsync } = require('../config/moduleAccess');
 const { gatewayConfigured, chatCompletion, webSearch, providersStatus } = require('../services/aiGateway');
 const { getAiConfig, quotasForPlan, pickModel, resolveProvider } = require('../services/aiConfigService');
 const { ensureTokenBag, estimateFromText, tokenBagLimit } = require('../services/aiTokenBag');
@@ -326,7 +326,7 @@ exports.getInsights = async (req, res) => {
     const config = await getAiConfig();
     const planKey = effectivePlanKey(school.plan);
 
-    if (!planAllows(school.plan, 'ai_insights')) {
+    if (!(await planAllowsAsync(school.plan, 'ai_insights'))) {
       return res.status(403).json({
         error: 'AI Insights is available on Standard and Premium plans.',
         code: 'AI_PLAN',
@@ -427,7 +427,7 @@ exports.askAi = async (req, res) => {
       return res.status(503).json({ error: 'AI is temporarily paused by the platform.', code: 'AI_KILLED' });
     }
 
-    if (!planAllows(school.plan, 'ai_ask') && !planAllows(school.plan, 'ai_insights')) {
+    if (!(await planAllowsAsync(school.plan, 'ai_ask')) && !(await planAllowsAsync(school.plan, 'ai_insights'))) {
       return res.status(403).json({
         error: 'Ask AI / Insights are locked on your plan. Upgrade or ask CEO to open access.',
         code: 'AI_PLAN_LOCKED',
