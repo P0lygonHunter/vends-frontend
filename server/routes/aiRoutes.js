@@ -3,7 +3,8 @@ const router = express.Router();
 const { requireSchoolAuth, requireSchoolScope } = require('../middleware/auth');
 const { getInsights, askAi, getAiUsage } = require('../controllers/aiController');
 const {
-  generateActions, listActions, updateAction, approveAction, approveBulk, rejectAction,
+  generateActions, listActions, updateAction,
+  polishAction, approveAction, approveBulk, rejectAction,
   updateActionSettings, generateWeeklySummaries, generateMonthlyReports,
   updateMessageTemplates,
   runAskAction,
@@ -22,6 +23,7 @@ router.post('/ai/actions/weekly', requireSchoolAuth, requireSchoolScope, generat
 router.post('/ai/actions/monthly', requireSchoolAuth, requireSchoolScope, generateMonthlyReports);
 router.post('/ai/actions/approve-bulk', requireSchoolAuth, requireSchoolScope, approveBulk);
 router.patch('/ai/actions/:id', requireSchoolAuth, requireSchoolScope, updateAction);
+router.post('/ai/actions/:id/polish', requireSchoolAuth, requireSchoolScope, polishAction);
 router.post('/ai/actions/:id/approve', requireSchoolAuth, requireSchoolScope, approveAction);
 router.post('/ai/actions/:id/reject', requireSchoolAuth, requireSchoolScope, rejectAction);
 

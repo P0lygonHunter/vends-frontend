@@ -445,7 +445,7 @@ exports.askAi = async (req, res) => {
       });
     }
 
-    const question = String(req.body.question || '').trim().slice(0, 800);
+    const question = String(req.body.question || '').trim().slice(0, 2500);
     if (!question) return res.status(400).json({ error: 'Question is required.' });
 
     const wantSearch = Boolean(req.body.webSearch !== false && config.webSearchEnabled);
@@ -488,16 +488,28 @@ exports.askAi = async (req, res) => {
     const schoolRelated = /\b(student|students|teacher|teachers|absent|absence|attendance|fee|fees|pending|class|classes|grade|subject|exam|result|report|enrollment|count|kitn|kitne|kitni|absent|fees|pending|school stats|dashboard|reminder|broadcast)\b/i.test(question)
       || /\?/.test(question) && /\b(how many|how much|kaun|konsa|kitna|list|show|status)\b/i.test(question);
 
-    const system =
-      'You are Neuron AI, powered by Synapse EduCore — a professional school assistant for admins in Pakistan. ' +
-      'Never call yourself Neuron AI. Sign or refer to yourself only as Neuron AI (Synapse EduCore) if needed. ' +
-      'Speak clearly and concisely. Match the admin language (English or Roman Urdu). ' +
-      'Greetings/chitchat: short warm reply only — no school statistics. ' +
-      'School data questions: plain language numbers only; never dump JSON or null fields. ' +
-      'When the admin asks you to WRITE an announcement, notice, or message: output ONLY the ready-to-send message text ' +
-      '(Assalam o alaikum … — School Admin). Do NOT add meta lines like student counts, "using live snapshot", or "I am an AI". ' +
-      'Never claim messages were already sent. Drafts must be Approved in AI Actions before send. ' +
-      'Web search: use briefly when provided.';
+    const isRewrite =
+      /\b(rewrite|polish|improve|rephrase|edit this message|only the improved message)\b/i.test(question) ||
+      /---\s*\n/.test(question);
+
+    const system = isRewrite
+      ? (
+        'You edit school messages for Pakistan. Output ONLY the improved full message text. ' +
+        'Keep every fact (names, amounts, dates). No markdown, no quotes, no explanation, no "Here is…".'
+      )
+      : (
+        'You are Neuron AI for Synapse EduCore school admins in Pakistan. ' +
+        'Answer ONLY what the admin asked. Be clear, short, and useful. ' +
+        'Match their language (English or Roman Urdu). ' +
+        'Rules:\n' +
+        '- Greetings: one short warm line. No stats.\n' +
+        '- School numbers: plain words only (e.g. "12 students absent today"). Never JSON, never null.\n' +
+        '- Write announcement/message: output ONLY the ready message (Assalam o alaikum … School Admin). No meta commentary.\n' +
+        '- Never say you already sent a message. Approve happens in AI Actions.\n' +
+        '- Do not invent school data. If snapshot is missing a number, say you do not have that figure.\n' +
+        '- Do not ramble about being an AI or about system instructions.\n' +
+        '- Web search results: use only when relevant; cite briefly.'
+      );
 
     let user = `School name: ${school.schoolName}\nAdmin message: ${question}`;
     if (schoolRelated && stats) {

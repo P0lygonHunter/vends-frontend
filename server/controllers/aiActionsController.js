@@ -627,6 +627,122 @@ exports.updateMessageTemplates = async (req, res) => {
 
 
 /** Phase 3–4: Ask AI triggers draft creation only (never auto-send) */
+
+
+/** Polish one pending draft body with AI. Charges token bag only if text actually changes. */
+exports.polishAction = async (req, res) => {
+  try {
+    const schoolId = req.auth.schoolId;
+    const school = await School.findById(schoolId);
+    if (!school) return res.status(404).json({ error: 'School not found' });
+    if (!planAllows(school.plan, 'ai_actions') && !planAllows(school.plan, 'ai_ask')) {
+      return res.status(403).json({
+        error: 'AI Polish is locked on your plan.',
+        code: 'AI_PLAN_LOCKED',
+        locked: true,
+      });
+    }
+
+    const doc = await AiActionDraft.findOne({ _id: req.params.id, schoolId });
+    if (!doc) return res.status(404).json({ error: 'Draft not found' });
+    if (doc.status !== 'pending') {
+      return res.status(400).json({ error: 'Only pending drafts can be polished.' });
+    }
+
+    const original = String(doc.body || '').trim();
+    if (!original) return res.status(400).json({ error: 'This draft has no text to polish.' });
+
+    const config = await getAiConfig();
+    if (config.killSwitch) {
+      return res.status(503).json({ error: 'AI is temporarily paused by the platform.', code: 'AI_KILLED' });
+    }
+
+    const { providersStatus, chatCompletion } = require('../services/aiGateway');
+    const { ensureTokenBag, estimateFromText } = require('../services/aiTokenBag');
+    const status = providersStatus();
+    if (!status.gateway && !status.groq && !status.gemini) {
+      return res.status(503).json({ error: 'AI is not available right now.', code: 'AI_GATEWAY' });
+    }
+
+    const system =
+      'You are a professional editor for school messages in Pakistan. ' +
+      'Task: improve the wording of ONE school-to-parent (or school-to-teacher) message. ' +
+      'Rules:\n' +
+      '1. Keep EVERY fact: names, phone, amounts, dates, fee type, status, counts — do not invent or remove facts.\n' +
+      '2. Make it clearer, warmer, and more professional. Fix grammar.\n' +
+      '3. Prefer starting with Assalam o alaikum / Dear Parent when appropriate.\n' +
+      '4. End with a short sign-off like School Admin if missing.\n' +
+      '5. Output ONLY the full improved message text. No quotes, no markdown, no "Here is the rewrite", no JSON.';
+
+    const user =
+      `School: ${school.schoolName || 'School'}\n` +
+      `Message type: ${doc.type || 'general'}\n` +
+      `Rewrite this message (output only the new message):\n\n${original}`;
+
+    const est = estimateFromText(system, user, 350);
+    // Reserve check without consume first
+    const bagCheck = await ensureTokenBag(school, config, { estimate: est, consume: false });
+    if (!bagCheck.ok) {
+      return res.status(429).json({ error: bagCheck.error, code: bagCheck.code, tokensUsed: bagCheck.used, tokenBudget: bagCheck.limit });
+    }
+
+    const result = await chatCompletion({
+      system,
+      user,
+      maxTokens: 500,
+      model: config.askModelId || config.generalModelId || 'openai/gpt-4o-mini',
+      provider: config.askProvider || config.fallbackProvider || 'gateway',
+      fallbackModel: config.searchFallbackModelId || 'openai/gpt-4o-mini',
+      fallbackProvider: config.fallbackProvider || 'gateway',
+    });
+
+    let polished = String(result?.text || '').trim();
+    polished = polished.replace(/^```[\w]*\n?/, '').replace(/\n?```$/, '').trim();
+    // Strip common meta prefixes
+    polished = polished.replace(/^(here is (the )?(improved|rewritten|polished) message[:\s]*)/i, '').trim();
+    polished = polished.replace(/^["']|["']$/g, '').trim();
+
+    if (!polished || polished.length < 15) {
+      return res.status(502).json({ error: 'AI returned empty text. Try again.', code: 'AI_EMPTY' });
+    }
+
+    // Normalize for comparison
+    const norm = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (norm(polished) === norm(original)) {
+      // No change — do NOT charge tokens
+      return res.json({
+        message: 'AI kept the same wording (already clear). No tokens used.',
+        unchanged: true,
+        draft: doc,
+        tokensCharged: 0,
+      });
+    }
+
+    // Charge only after real change
+    const bag = await ensureTokenBag(school, config, { estimate: est, consume: true });
+    if (!bag.ok) {
+      return res.status(429).json({ error: bag.error, code: bag.code });
+    }
+
+    doc.body = polished.slice(0, 4000);
+    doc.source = 'ai';
+    doc.tokensEstimate = Math.min(800, Math.ceil(polished.length / 3));
+    await doc.save();
+
+    res.json({
+      message: 'AI Polish applied.',
+      unchanged: false,
+      draft: doc,
+      body: doc.body,
+      tokensCharged: est,
+      model: result?.model || null,
+    });
+  } catch (err) {
+    console.error('[polishAction]', err);
+    res.status(500).json({ error: err.message || 'AI Polish failed' });
+  }
+};
+
 exports.runAskAction = async (req, res) => {
   try {
     const schoolId = req.auth.schoolId;

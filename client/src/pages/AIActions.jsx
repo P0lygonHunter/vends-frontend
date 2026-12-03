@@ -472,25 +472,17 @@ export default function AIActions() {
     setBusy(true)
     setMsg('Polishing with AI…')
     try {
-      const res = await axios.post(
-        `${API_BASE_URL}/ai/ask`,
-        {
-          question:
-            'Rewrite this school-to-parent message. Keep every fact (names, amounts, dates, status). Make it clear, polite, and professional. Reply with ONLY the improved message — no title, no explanation.\n\n---\n' +
-            original,
-          webSearch: false,
-        },
-        { headers: h() }
-      )
-      let polished = String(res.data?.answer || res.data?.text || '').trim()
-      // Strip accidental markdown fences
-      polished = polished.replace(/^```[\s\S]*?\n/, '').replace(/\n```$/, '').trim()
-      if (!polished || polished.length < 20) {
-        setMsg(res.data?.error || 'AI returned empty text. Check API keys / token budget.')
+      const res = await axios.post(`${API_BASE_URL}/ai/actions/${id}/polish`, {}, { headers: h() })
+      if (res.data?.unchanged) {
+        setMsg(res.data.message || 'AI kept the same wording. No tokens used.')
         return
       }
-      await axios.patch(`${API_BASE_URL}/ai/actions/${id}`, { body: polished }, { headers: h() })
-      setMsg('AI Polish applied. Review the text, then Approve & send.')
+      const polished = String(res.data?.body || res.data?.draft?.body || '').trim()
+      if (!polished) {
+        setMsg(res.data?.error || 'AI returned empty text.')
+        return
+      }
+      setMsg(res.data?.message || 'AI Polish applied. Review the text, then Approve & send.')
       setEditId(id)
       setEditBody(polished)
       await load()
