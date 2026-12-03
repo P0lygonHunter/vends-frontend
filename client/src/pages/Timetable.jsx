@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Printer } from 'lucide-react'
+import { Plus, Trash2, Printer, Pencil } from 'lucide-react'
 import axios from 'axios'
 import PageLayout from '../components/PageLayout'
 import API_BASE_URL from '../config/api'
@@ -92,8 +92,15 @@ export default function Timetable() {
   const save = async (event) => {
     event.preventDefault()
     try {
-      const response = await axios.post(`${API_BASE_URL}/timetable`, { ...form, schoolId })
-      setEntries((current) => [...current, response.data])
+      const payload = { ...form, schoolId }
+      delete payload._id
+      if (form._id) {
+        const response = await axios.patch(`${API_BASE_URL}/timetable/${form._id}`, payload)
+        setEntries((current) => current.map((e) => (e._id === form._id ? response.data : e)))
+      } else {
+        const response = await axios.post(`${API_BASE_URL}/timetable`, payload)
+        setEntries((current) => [...current, response.data])
+      }
       setShowForm(false)
       setForm(blank)
     } catch (e) {
@@ -143,7 +150,7 @@ export default function Timetable() {
             <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl text-sm font-bold border bg-white flex items-center gap-2" style={{ borderColor: '#e2e8f0' }}>
               <Printer size={16} /> Export / Print
             </button>
-            <button type="button" onClick={() => setShowForm(true)} className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-2" style={{ background: '#0284c7' }}>
+            <button type="button" onClick={() => { setForm(blank); setShowForm(true) }} className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-2" style={{ background: '#0284c7' }}>
               <Plus size={16} /> Add Slot
             </button>
           </div>
@@ -185,10 +192,45 @@ export default function Timetable() {
                         <td key={day} className="p-2 border-b border-l align-top" style={{ borderColor: '#e2e8f0' }}>
                           {entry ? (
                             <div className="rounded-xl border bg-white p-2 shadow-sm relative group" style={{ borderColor: '#e2e8f0' }}>
-                              <div className="font-bold text-slate-800">{subjectName(entry)}</div>
+                              <div className="font-bold text-slate-800 text-sm">{subjectName(entry)}</div>
+                              <div className="text-[11px] font-semibold text-sky-700 mt-0.5">
+                                {entry.classSectionId?.name || classLabel(entry.classSectionId?._id || entry.classSectionId)}
+                              </div>
                               {teacherName(entry) && <div className="text-xs text-slate-500 mt-0.5">{teacherName(entry)}</div>}
                               {entry.room && <div className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-50 text-sky-700">{entry.room}</div>}
-                              <button type="button" onClick={() => remove(entry._id)} className="no-print absolute top-1 right-1 opacity-0 group-hover:opacity-100 p-1 rounded text-rose-600" title="Remove"><Trash2 size={14} /></button>
+                              <div className="no-print flex gap-1 mt-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setForm({
+                                      academicYearId: entry.academicYearId?._id || entry.academicYearId || '',
+                                      classSectionId: entry.classSectionId?._id || entry.classSectionId || '',
+                                      subjectId: entry.subjectId?._id || entry.subjectId || '',
+                                      teacherId: entry.teacherId?._id || entry.teacherId || '',
+                                      day: entry.day || 'Monday',
+                                      startTime: entry.startTime || '08:00',
+                                      endTime: entry.endTime || '08:45',
+                                      room: entry.room || '',
+                                      _id: entry._id,
+                                    })
+                                    setShowForm(true)
+                                  }}
+                                  className="px-2 py-0.5 rounded text-[11px] font-bold border bg-white text-slate-600"
+                                  style={{ borderColor: '#e2e8f0' }}
+                                  title="Edit"
+                                >
+                                  <Pencil size={12} className="inline" /> Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => remove(entry._id)}
+                                  className="px-2 py-0.5 rounded text-[11px] font-bold border bg-white text-rose-600"
+                                  style={{ borderColor: '#fecdd3' }}
+                                  title="Delete"
+                                >
+                                  <Trash2 size={12} className="inline" /> Del
+                                </button>
+                              </div>
                             </div>
                           ) : (
                             <div className="h-14 rounded-xl border border-dashed flex items-center justify-center text-xs text-slate-300" style={{ borderColor: '#e2e8f0' }}>Free Period</div>
@@ -206,7 +248,7 @@ export default function Timetable() {
         {showForm && (
           <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,.55)' }}>
             <form onSubmit={save} className="bg-white rounded-2xl p-7 w-full max-w-xl">
-              <h3 className="font-bold text-xl mb-5">Add Timetable Entry</h3>
+              <h3 className="font-bold text-xl mb-5">{form._id ? 'Edit Timetable Entry' : 'Add Timetable Entry'}</h3>
               <div className="grid sm:grid-cols-2 gap-3">
                 {[['academicYearId','Academic Year',years],['classSectionId','Class',classes],['subjectId','Subject',subjects],['teacherId','Teacher',teachers]].map(([key,label,options]) => (
                   <select key={key} required={key !== 'teacherId'} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: '#e2e8f0' }}>

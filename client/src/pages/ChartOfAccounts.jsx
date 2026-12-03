@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import axios from 'axios'
 import PageLayout from '../components/PageLayout'
 import API_BASE_URL from '../config/api'
@@ -34,6 +36,12 @@ export default function ChartOfAccounts() {
 
   return (
     <PageLayout title="Chart of Accounts" subtitle="Standard school ledger accounts with live balances from activity.">
+      <div className="no-print mb-4">
+        <Link to="/financial-management" className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline" style={{ color: '#0284c7' }}>
+          <ArrowLeft size={16} /> Back to Financial Management
+        </Link>
+      </div>
+
       {error && <div className="mb-4 p-3 rounded-xl text-sm" style={{ background: '#fef2f2', color: '#dc2626' }}>{error}</div>}
       <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: '#e2e8f0' }}>
         <table className="w-full">

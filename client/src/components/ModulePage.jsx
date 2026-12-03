@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Pencil, Plus, Search, Trash2, ArrowLeft } from 'lucide-react'
 import axios from 'axios'
 import PageLayout from './PageLayout'
 import API_BASE_URL from '../config/api'
@@ -17,7 +18,7 @@ export const parseMoney = (value) => {
 
 export const formatPKR = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK', { maximumFractionDigits: 0 })}`
 
-export default function ModulePage({ title, subtitle, moduleKey = title.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''), columns, initialRows = [], stats = [], statsFromRows, searchPlaceholder = 'Search records...', filters = [], addLabel = 'Add Record', formFields = [], emptyMessage = 'No records found.' }) {
+export default function ModulePage({ title, subtitle, moduleKey = title.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''), columns, initialRows = [], stats = [], statsFromRows, searchPlaceholder = 'Search records...', filters = [], addLabel = 'Add Record', formFields = [], emptyMessage = 'No records found.', backTo = null, backLabel = 'Back' }) {
   const [rows, setRows] = useState(initialRows)
   const [loading, setLoading] = useState(Boolean(moduleKey))
   const [error, setError] = useState('')
@@ -83,10 +84,17 @@ export default function ModulePage({ title, subtitle, moduleKey = title.toLowerC
 
   return (
     <PageLayout title={title} subtitle={subtitle} action={
-      <button onClick={() => setEditing({})} className="flex items-center gap-2 px-4 py-3 rounded-xl text-white text-sm font-bold" style={primaryButton}>
+      <button type="button" onClick={() => setEditing({})} className="flex items-center gap-2 px-4 py-3 rounded-xl text-white text-sm font-bold" style={primaryButton}>
         <Plus size={17} /> {addLabel}
       </button>
     }>
+      {backTo && (
+        <div className="no-print mb-4">
+          <Link to={backTo} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline" style={{ color: '#0284c7' }}>
+            <ArrowLeft size={16} /> {backLabel}
+          </Link>
+        </div>
+      )}
       {resolvedStats.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
           {resolvedStats.map(stat => (

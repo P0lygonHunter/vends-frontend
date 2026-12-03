@@ -3,6 +3,8 @@ import ModulePage, { parseMoney, formatPKR } from '../components/ModulePage'
 export default function ExpenseManagement() {
   return (
     <ModulePage
+      backTo="/financial-management"
+      backLabel="Back to Financial Management"
       title="Expense Management"
       subtitle="Record, categorize and review school operating expenses."
       addLabel="Add Expense"

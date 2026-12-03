@@ -3,6 +3,8 @@ import ModulePage, { parseMoney, formatPKR } from '../components/ModulePage'
 export default function Payroll() {
   return (
     <ModulePage
+      backTo="/financial-management"
+      backLabel="Back to Financial Management"
       title="Payroll"
       subtitle="Prepare monthly salaries, deductions and payment records."
       addLabel="Create Payroll"
