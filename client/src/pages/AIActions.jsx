@@ -16,6 +16,7 @@ const TYPE_TABS = [
   { key: 'event_notice', label: 'Events' },
   { key: 'result_card', label: 'Results' },
   { key: 'date_sheet', label: 'Date Sheets' },
+  { key: 'report_message', label: 'Reports' },
 ]
 
 export default function AIActions() {
@@ -657,7 +658,7 @@ export default function AIActions() {
     } catch (err) { setMsg(err.response?.data?.error || 'Settings failed') }
   }
 
-  const typeLabel = (t) => ({ fee_reminder: 'Fee', absence_today: 'Absence', weekly_summary: 'Weekly', monthly_attendance: 'Monthly', teacher_message: 'Teacher', event_notice: 'Event' }[t] || t)
+  const typeLabel = (t) => ({ fee_reminder: 'Fee', absence_today: 'Absence', weekly_summary: 'Weekly', monthly_attendance: 'Monthly', teacher_message: 'Teacher', event_notice: 'Event', result_card: 'Result', date_sheet: 'Date sheet', report_message: 'Report' }[t] || t)
 
   return (
     <PageLayout title="AI Actions">

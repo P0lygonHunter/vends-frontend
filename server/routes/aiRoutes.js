@@ -4,7 +4,8 @@ const { requireSchoolAuth, requireSchoolScope } = require('../middleware/auth');
 const { getInsights, askAi, getAiUsage } = require('../controllers/aiController');
 const {
   generateActions, listActions, updateAction,
-  polishAction, approveAction, approveBulk, rejectAction,
+  polishAction,
+  queueAction, approveAction, approveBulk, rejectAction,
   updateActionSettings, generateWeeklySummaries, generateMonthlyReports,
   updateMessageTemplates,
   runAskAction,
@@ -16,6 +17,7 @@ router.post('/ai/ask', requireSchoolAuth, askAi);
 router.post('/ai/ask/action', requireSchoolAuth, requireSchoolScope, runAskAction);
 
 router.post('/ai/actions/generate', requireSchoolAuth, requireSchoolScope, generateActions);
+router.post('/ai/actions/queue', requireSchoolAuth, requireSchoolScope, queueAction);
 router.get('/ai/actions', requireSchoolAuth, requireSchoolScope, listActions);
 router.patch('/ai/actions/settings', requireSchoolAuth, requireSchoolScope, updateActionSettings);
 router.patch('/ai/actions/templates', requireSchoolAuth, requireSchoolScope, updateMessageTemplates);

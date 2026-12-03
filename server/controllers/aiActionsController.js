@@ -630,6 +630,63 @@ exports.updateMessageTemplates = async (req, res) => {
 
 
 /** Polish one pending draft body with AI. Charges token bag only if text actually changes. */
+
+/** Phase B — queue a message draft from any module (Result Card, Reports, Date Sheet, etc.). Does not send. */
+exports.queueAction = async (req, res) => {
+  try {
+    const schoolId = req.auth.schoolId;
+    const school = await School.findById(schoolId);
+    if (!school) return res.status(404).json({ error: 'School not found' });
+
+    const body = String(req.body.body || req.body.text || '').trim();
+    if (!body) return res.status(400).json({ error: 'Message body is required.' });
+    if (body.length > 2000) return res.status(400).json({ error: 'Message too long (max 2000 characters).' });
+
+    const allowedTypes = [
+      'fee_reminder', 'absence_today', 'weekly_summary', 'monthly_attendance',
+      'teacher_message', 'event_notice', 'result_card', 'date_sheet', 'report_message',
+    ];
+    let type = String(req.body.type || 'event_notice').trim();
+    if (!allowedTypes.includes(type)) type = 'event_notice';
+
+    const targetAudience = req.body.targetAudience === 'teacher' || type === 'teacher_message'
+      ? 'teacher'
+      : req.body.targetAudience === 'event'
+        ? 'event'
+        : 'parent';
+
+    const doc = await AiActionDraft.create({
+      schoolId,
+      type,
+      status: 'pending',
+      studentId: req.body.studentId || null,
+      studentName: String(req.body.studentName || '').slice(0, 120),
+      grade: String(req.body.grade || req.body.className || '').slice(0, 80),
+      classSectionId: req.body.classSectionId || null,
+      parentId: req.body.parentId || null,
+      parentName: String(req.body.parentName || '').slice(0, 120),
+      parentPhone: String(req.body.parentPhone || '').slice(0, 40),
+      teacherId: req.body.teacherId || null,
+      teacherName: String(req.body.teacherName || '').slice(0, 120),
+      targetAudience,
+      body: body.slice(0, 2000),
+      groupKey: String(req.body.groupKey || `${type}:${Date.now()}`).slice(0, 200),
+      meta: typeof req.body.meta === 'object' && req.body.meta ? req.body.meta : {},
+      source: 'rules',
+      tokensEstimate: 0,
+    });
+
+    res.status(201).json({
+      message: 'Draft queued in AI Actions. Open AI Actions → Pending to preview and Approve & send.',
+      draft: doc,
+      id: doc._id,
+    });
+  } catch (err) {
+    console.error('[queueAction]', err);
+    res.status(500).json({ error: err.message || 'Could not queue draft' });
+  }
+};
+
 exports.polishAction = async (req, res) => {
   try {
     const schoolId = req.auth.schoolId;

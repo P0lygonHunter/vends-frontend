@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const AiActionDraftSchema = new mongoose.Schema({
   schoolId: { type: mongoose.Schema.Types.ObjectId, ref: 'School', required: true, index: true },
-  type: { type: String, enum: ['fee_reminder', 'absence_today', 'weekly_summary', 'monthly_attendance', 'teacher_message', 'event_notice'], required: true, index: true },
+  type: { type: String, enum: ['fee_reminder', 'absence_today', 'weekly_summary', 'monthly_attendance', 'teacher_message', 'event_notice', 'result_card', 'date_sheet', 'report_message'], required: true, index: true },
   status: { type: String, enum: ['pending', 'approved', 'rejected', 'sent', 'failed'], default: 'pending', index: true },
   studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'Student', default: null },
   studentName: { type: String, default: '' },

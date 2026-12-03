@@ -6,6 +6,7 @@ import TrialBadge from '../components/TrialBadge'
 import PromoOfferBar from '../components/PromoOfferBar'
 import axios from 'axios'
 import AskAiDrawer from '../components/AskAiDrawer'
+import { planAllows } from '../utils/planAccess'
 import API_BASE_URL from '../config/api'
 import SiteFooter from '../components/SiteFooter'
 

@@ -175,27 +175,31 @@ export default function Reports() {
         if (roll && (cName.includes(roll.toLowerCase()) || preview.includes(roll.toLowerCase()))) return true
         return false
       })
-      if (!match) {
-        setSendMsg('No matching parent contact found. Open Communication Center and send manually.')
-        return
-      }
-      const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-        participantType: match.participantType || 'parent',
-        participantId: match.participantId,
+
+      await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
+        type: 'report_message',
+        body: lines.slice(0, 2000),
+        studentId: st._id || null,
+        studentName: st.name || '',
+        grade: st.className || st.grade || '',
+        parentId: match?.participantId || match?._id || null,
+        parentName: match?.name || '',
+        parentPhone: match?.phone || '',
+        groupKey: `report:${st._id || roll || Date.now()}`,
       })
-      const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
-      if (!conversationId) {
-        setSendMsg('Could not open parent conversation.')
-        return
-      }
-      await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: lines })
-      setSendMsg(`Sent to ${match.name || 'parent'} via SE Community.`)
+      setSendMsg(
+        match
+          ? `Queued for ${match.name || 'parent'} in AI Actions (Pending). Open AI Actions to Approve & send.`
+          : 'Queued in AI Actions without a parent match — open AI Actions, link parent if needed, then Approve & send.'
+      )
     } catch (e) {
-      setSendMsg(e.response?.data?.error || 'Could not auto-send report')
+      setSendMsg(e.response?.data?.error || 'Could not queue report')
     } finally {
       setSending(false)
     }
   }
+
+
 
 
 
@@ -278,7 +282,7 @@ export default function Reports() {
                 <span className="text-slate-500">Phone:</span> {report.student?.phone || '—'}
                 <button type="button" disabled={sending} onClick={sendReportToParent}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#0284c7' }}>
-                  {sending ? '…' : 'Send report to parent (SE)'}
+                  {sending ? '…' : 'Queue report to AI Actions (SE)'}
                 </button>
               </div>
               {sendMsg && <p className="text-xs mt-1" style={{ color: '#0369a1' }}>{sendMsg}</p>}

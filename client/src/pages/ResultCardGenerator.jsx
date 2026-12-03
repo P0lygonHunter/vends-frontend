@@ -172,9 +172,9 @@ export default function ResultCardGenerator() {
     ].filter((x) => x !== '').join('\n');
   };
 
-  const sendResultToParent = async () => {
+const sendResultToParent = async () => {
     if (readOnly) {
-      alert('Plan ended — sending is locked.');
+      alert('Plan ended — queuing is locked.');
       return;
     }
     if (!meta.studentName && !meta.rollNo) {
@@ -185,66 +185,37 @@ export default function ResultCardGenerator() {
     setSendBusy(true);
     try {
       const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } });
-      const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || []);
-      const phoneDigits = String(linkedParentPhone || '').replace(/\D/g, '');
-      const studentName = (meta.studentName || '').trim();
-      const roll = String(meta.rollNo || '').trim();
-      const nameToken = studentName.toLowerCase().split(/\s+/)[0] || '';
-
+      const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || contactsRes?.data || []);
+      const nameToken = String(meta.studentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || '';
+      const roll = String(meta.rollNo || '');
+      const phones = [meta.parentPhone, meta.phone, meta.fatherPhone].filter(Boolean).map((p) => String(p).replace(/\D/g, '')).filter((p) => p.length >= 7);
       const match = contacts.find((c) => {
-        const cPhone = String(c.phone || '').replace(/\D/g, '');
-        if (phoneDigits && cPhone && (cPhone.endsWith(phoneDigits) || phoneDigits.endsWith(cPhone))) return true;
-        if (linkedStudentId && (String(c.studentId || '') === String(linkedStudentId) || String(c.linkedStudentId || '') === String(linkedStudentId))) return true;
         const cName = (c.name || '').toLowerCase();
-        const preview = (c.lastMessagePreview || '').toLowerCase();
-        if (roll && (cName.includes(roll) || preview.includes(roll) || String(c.rollNumber || '') === roll)) return true;
-        if (nameToken && nameToken.length > 2 && (cName.includes(nameToken) || preview.includes(nameToken))) return true;
-        if (studentName && cName.includes(studentName.toLowerCase())) return true;
+        const cPhone = String(c.phone || '').replace(/\D/g, '');
+        const linkedIds = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : [])].map(String);
+        if (meta.studentId && linkedIds.includes(String(meta.studentId))) return true;
+        if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true;
+        if (nameToken && nameToken.length > 2 && cName.includes(nameToken)) return true;
+        if (roll && cName.includes(roll.toLowerCase())) return true;
         return false;
       });
 
-      if (!match) {
-        sessionStorage.setItem('sePrefillMessage', lines);
-        sessionStorage.setItem('sePrefillPhone', linkedParentPhone || '');
-        sessionStorage.setItem('sePrefillStudentName', studentName);
-        sessionStorage.setItem('sePrefillStudentId', linkedStudentId || '');
-        sessionStorage.setItem('sePrefillAutoSend', '0');
-        alert(
-          `Parent contact not found automatically for "${studentName || roll}".\n` +
-          `Opening Communication Center — select the correct parent and press Send.\n` +
-          `(Class: ${meta.className || '—'} · Roll: ${roll || '—'})`
-        );
-        window.location.href = '/communication-center';
-        return;
-      }
-
-      const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-        participantType: match.participantType || 'parent',
-        participantId: match.participantId,
-      });
-      const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId;
-      if (!conversationId) throw new Error('Could not open conversation');
-
-      await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: lines });
-
-      alert(
-        `✅ Result card AUTO-SENT to parent.\n\n` +
-        `Student: ${studentName || '—'}\n` +
-        `Class: ${meta.className || '—'}\n` +
-        `Roll: ${roll || '—'}\n` +
-        `Parent chat: ${match.name || 'Parent'}`
-      );
-      sessionStorage.setItem('sePrefillMessage', '');
-      sessionStorage.removeItem('sePrefillAutoSend');
-      window.location.href = '/communication-center';
+      const payload = {
+        type: 'result_card',
+        body: lines,
+        studentId: meta.studentId || null,
+        studentName: meta.studentName || '',
+        grade: meta.className || meta.grade || '',
+        parentId: match?.participantId || match?._id || null,
+        parentName: match?.name || '',
+        parentPhone: match?.phone || '',
+        groupKey: `result_card:${meta.studentId || meta.rollNo || Date.now()}`,
+        meta: { rollNo: meta.rollNo || '', examName: meta.examName || '' },
+      };
+      const res = await axios.post(`${API_BASE_URL}/ai/actions/queue`, payload);
+      alert(res.data?.message || 'Result message queued in AI Actions (Pending). Approve & send from there.');
     } catch (err) {
-      console.error(err);
-      sessionStorage.setItem('sePrefillMessage', lines);
-      sessionStorage.setItem('sePrefillPhone', linkedParentPhone || '');
-      sessionStorage.setItem('sePrefillStudentName', meta.studentName || '');
-      sessionStorage.setItem('sePrefillStudentId', linkedStudentId || '');
-      alert(err.response?.data?.error || err.message || 'Auto-send failed. Opening chat with message ready — select parent and Send.');
-      window.location.href = '/communication-center';
+      alert(err.response?.data?.error || err.message || 'Could not queue result message.');
     } finally {
       setSendBusy(false);
     }
@@ -338,7 +309,7 @@ export default function ResultCardGenerator() {
             <button onClick={saveNamedResult} disabled={readOnly} className="no-print" style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '12px', borderRadius: '8px', fontWeight: '700', cursor: readOnly ? 'not-allowed' : 'pointer', fontSize: '13px', opacity: readOnly ? 0.5 : 1 }}>💾 Save Result</button>
             <button onClick={loadNamedResult} className="no-print" style={{ background: '#0f766e', color: '#fff', border: 'none', padding: '12px', borderRadius: '8px', fontWeight: '700', cursor: 'pointer', fontSize: '13px' }}>📂 Load Saved</button>
             <button onClick={sendResultToParent} disabled={sendBusy || readOnly} className="no-print" style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '12px', borderRadius: '8px', fontWeight: '700', cursor: sendBusy || readOnly ? 'not-allowed' : 'pointer', fontSize: '13px', opacity: sendBusy || readOnly ? 0.6 : 1 }}>
-              {sendBusy ? '⏳ Sending…' : '📤 Auto-Send to Parent (SE)'}
+              {sendBusy ? '⏳ Queuing…' : '📋 Queue to AI Actions'}
             </button>
           </div>
           <div className="printable-card-area" style={{ background: '#ffffff', padding: activeTemplate === 3 ? 0 : '24px', borderRadius: '12px', border: '1px solid #e2e8f0', minHeight: '600px', position: 'relative', overflow: 'hidden' }}>
