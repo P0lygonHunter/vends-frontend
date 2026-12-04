@@ -861,7 +861,8 @@ export default function AIActions() {
           <p className="text-xs mt-2 text-slate-500">Pending → Approve &amp; send → that teacher&apos;s SE Community chat.</p>
         </div>
 
-<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h2 className="font-bold text-sm">Date Sheets → send (SE)</h2>
             <button type="button" onClick={refreshDateSheets} className="text-xs font-semibold px-3 py-1.5 rounded-lg border" style={{ borderColor: '#e2e8f0' }}>Refresh list</button>
           </div>
