@@ -3,6 +3,12 @@ import axios from 'axios'
 import API_BASE_URL from '../config/api'
 import Sidebar from '../components/Sidebar'
 import { fetchSubscriptionLifecycle } from '../utils/subscriptionLock'
+import {
+  fetchParentContacts,
+  fetchStudents,
+  phonesFromStudent,
+  matchParentContact,
+} from '../utils/seParentMatch'
 
 const SESSIONS = ['Morning', 'Evening']
 
@@ -334,6 +340,99 @@ export default function DateSheetGenerator() {
   }
   
 
+
+
+  const queueDateSheetToAI = async () => {
+    if (readOnly) {
+      alert('Plan ended — queuing is locked.')
+      return
+    }
+    const validRows = (rows || []).filter((r) => String(r.subject || '').trim() && String(r.date || '').trim())
+    if (!validRows.length) {
+      alert('Load or create a date sheet with at least one subject + date, then Queue.')
+      return
+    }
+    const sheetName = String(meta.examSeries || '').trim() || 'Date Sheet'
+    const schoolId = localStorage.getItem('schoolId')
+    const lines = [
+      'Assalam o alaikum dear parents / teachers,',
+      '',
+      '———— DATE SHEET ————',
+      `School: ${meta.schoolName || localStorage.getItem('schoolName') || 'School'}`,
+      `Exam: ${sheetName}`,
+      meta.subtitle ? `Note: ${meta.subtitle}` : '',
+      '',
+    ]
+    const byClass = {}
+    for (const r of validRows) {
+      const cn = String(r.className || 'Class').trim() || 'Class'
+      if (!byClass[cn]) byClass[cn] = []
+      byClass[cn].push(r)
+    }
+    Object.keys(byClass).forEach((cn) => {
+      lines.push(`Class: ${cn}`)
+      lines.push('————————')
+      byClass[cn].forEach((r, i) => {
+        lines.push(`${i + 1}. ${r.subject}`)
+        lines.push(`   Date: ${r.date}${r.day ? ` (${r.day})` : ''}`)
+        lines.push(`   Time: ${r.time || '—'} · ${r.session || ''}`)
+        if (r.marks) lines.push(`   Marks: ${r.marks}`)
+        lines.push('')
+      })
+    })
+    lines.push('Please prepare according to this schedule.')
+    lines.push('— School Admin (Synapse EduCore)')
+    const body = lines.filter((x) => x !== undefined).join('\n')
+
+    try {
+      const [contacts, students] = await Promise.all([fetchParentContacts(), fetchStudents(schoolId)])
+      const classNames = Object.keys(byClass)
+      const classStudents = students.filter((s) => {
+        const cname = String(s.classSectionId?.name || s.className || '').toLowerCase()
+        return classNames.some((cn) => {
+          const n = cn.toLowerCase()
+          return cname === n || cname.includes(n.split(' ')[0]) || n.includes(cname.split(' ')[0])
+        })
+      })
+      let queued = 0
+      let skipped = 0
+      const seen = new Set()
+      for (const st of classStudents) {
+        const phones = phonesFromStudent(st)
+        const contact = matchParentContact(contacts, { studentId: st._id, phones })
+        if (!contact) {
+          skipped += 1
+          continue
+        }
+        const pid = String(contact.participantId || contact._id || '')
+        if (pid && seen.has(pid)) continue
+        if (pid) seen.add(pid)
+        const text = `${body}\n\n(For parent of ${st.name || 'student'} · Roll ${st.rollNumber || '—'})`
+        await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
+          type: 'date_sheet',
+          body: text,
+          studentId: st._id || null,
+          studentName: st.name || '',
+          grade: st.className || st.classSectionId?.name || '',
+          parentId: contact.participantId || contact._id || null,
+          parentName: contact.name || '',
+          parentPhone: contact.phone || phones[0] || '',
+          rollNumber: st.rollNumber || '',
+          groupKey: `date_sheet:${sheetName}:${pid || st._id}`,
+          meta: { sheetName, rollNo: st.rollNumber || '' },
+        })
+        queued += 1
+      }
+      alert(
+        queued
+          ? `Queued ${queued} date sheet draft(s) in AI Actions → Pending. Approve & send there. Skipped ${skipped}.`
+          : `No drafts queued (skipped ${skipped}). Register parents with student phone + roll, or check class names on rows.`
+      )
+    } catch (err) {
+      alert(err.response?.data?.error || err.message || 'Could not queue date sheet.')
+    }
+  }
+
   const printSheet = () => window.print()
 
   const sorted = useMemo(() => {
@@ -501,8 +600,17 @@ export default function DateSheetGenerator() {
               <button type="button" disabled={readOnly} onClick={saveNamedSheet} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>Save Date Sheet</button>
               <button type="button" onClick={loadNamedSheet} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0d9488' }}>Load Saved</button>
               <button type="button" onClick={printSheet} className="w-full py-2.5 rounded-xl text-sm font-bold text-white" style={{ background: '#0f172a' }}>Print / Save PDF</button>
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={queueDateSheetToAI}
+                className="w-full py-2.5 rounded-xl text-sm font-bold text-white"
+                style={{ background: '#0284c7' }}
+              >
+                Queue to AI Actions
+              </button>
             </div>
-            <p className="text-xs text-slate-500 mt-3">Tip: Use <strong>Copy</strong> on a row to add the next subject on the following day. Save each sheet with a clear name so it appears under AI Actions → Date Sheets.</p>
+            <p className="text-xs text-slate-500 mt-3">Save or Load a sheet first, then Queue to AI Actions to preview and Approve &amp; send (by phone + roll). Tip: Copy row adds the next day.</p>
           </div>
         </div>
 

@@ -861,57 +861,7 @@ export default function AIActions() {
           <p className="text-xs mt-2 text-slate-500">Pending → Approve &amp; send → that teacher&apos;s SE Community chat.</p>
         </div>
 
-        <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
-          <h2 className="font-bold text-sm mb-2">Results → send to parents (SE)</h2>
-          <p className="text-xs text-slate-500 mb-3">
-            1) Enter roll and click <strong>Load result</strong> to preview. 2) Then <strong>Queue</strong> (by roll or class). Drafts appear below — Approve &amp; send. Match is by phone + student ID only.
-          </p>
-          <div className="flex flex-wrap gap-2 items-center">
-            <input
-              value={resultRoll}
-              onChange={(e) => { setResultRoll(e.target.value); setResultPreview(null) }}
-              placeholder="Roll number"
-              className="text-sm px-3 py-2 rounded-xl border min-w-[140px]"
-              style={{ borderColor: '#e2e8f0' }}
-            />
-            <button type="button" disabled={resultBusy || !resultRoll.trim()} onClick={loadResultPreview} className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50" style={{ background: '#0ea5e9' }}>
-              {resultBusy ? 'Loading…' : 'Load result'}
-            </button>
-            <select value={resultClassId} onChange={(e) => setResultClassId(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[180px]" style={{ borderColor: '#e2e8f0' }}>
-              <option value="">Select class…</option>
-              <option value="all">All classes</option>
-              {classes.map((c) => (
-                <option key={c._id} value={c._id}>{c.name || 'Class'}</option>
-              ))}
-            </select>
-            <select value={resultTeacherId} onChange={(e) => setResultTeacherId(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[180px]" style={{ borderColor: '#e2e8f0' }}>
-              <option value="">Class teacher (optional)</option>
-              {teachers.map((t) => (
-                <option key={t._id} value={t._id}>{t.name || 'Teacher'}</option>
-              ))}
-            </select>
-            <button type="button" disabled={resultBusy} onClick={sendResultToParentByRoll} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>
-              {resultBusy ? 'Queuing…' : 'Queue result to AI Actions'}
-            </button>
-          </div>
-          {resultMsg && <p className="text-xs mt-2 font-semibold" style={{ color: '#0c4a6e' }}>{resultMsg}</p>}
-          {resultPreview && (
-            <div className="mt-3 p-3 rounded-xl border text-sm" style={{ borderColor: '#bae6fd', background: '#f0f9ff' }}>
-              <div className="font-bold text-slate-800">{resultPreview.name} · Roll {resultPreview.roll}</div>
-              <div className="text-xs text-slate-500 mt-0.5">Class: {resultPreview.className}{resultPreview.examName ? ` · ${resultPreview.examName}` : ''}{resultPreview.attendance != null ? ` · Attendance ${resultPreview.attendance}%` : ''}</div>
-              <ul className="mt-2 space-y-0.5 text-slate-700">
-                {(resultPreview.subjects || []).map((s, i) => (
-                  <li key={i}>• {s.subject || 'Subject'}: {s.obtainedMarks ?? 0}/{s.maximumMarks ?? 100}</li>
-                ))}
-                {!(resultPreview.subjects || []).length && <li className="text-amber-700">No subject marks found yet — enter marks in Exams & Results first.</li>}
-              </ul>
-              <div className="mt-2 font-semibold">Total: {resultPreview.obtained}/{resultPreview.total} · {resultPreview.pct}%</div>
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+<div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h2 className="font-bold text-sm">Date Sheets → send (SE)</h2>
             <button type="button" onClick={refreshDateSheets} className="text-xs font-semibold px-3 py-1.5 rounded-lg border" style={{ borderColor: '#e2e8f0' }}>Refresh list</button>
           </div>

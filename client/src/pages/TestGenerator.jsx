@@ -398,7 +398,6 @@ return (
                     
                     <button type="button" onClick={saveNamedPaper} disabled={readOnly} className="vends-btn no-print" style={{ width: '100%', padding: '12px', fontSize: '14px', background: '#0284c7', marginBottom: '8px', opacity: readOnly ? 0.5 : 1 }}>💾 Save Paper</button>
                     <button type="button" onClick={loadNamedPaper} className="vends-btn no-print" style={{ width: '100%', padding: '12px', fontSize: '14px', background: '#0d9488', marginBottom: '8px' }}>📂 Load Saved</button>
-                    <button type="button" onClick={exportPaperJson} className="vends-btn no-print" style={{ width: '100%', padding: '12px', fontSize: '14px', background: '#334155', marginBottom: '10px' }}>⬇️ Export JSON</button>
                     <button type="button" onClick={() => window.print()} className="vends-btn no-print" style={{ width: '100%', padding: '14px', fontSize: '16px', background: '#0f172a', marginBottom: '25px' }}>🖨️ Execute Print Commands</button>
                 </div>
 

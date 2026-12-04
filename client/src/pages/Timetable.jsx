@@ -6,12 +6,12 @@ import API_BASE_URL from '../config/api'
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const DEFAULT_PERIODS = [
-  { key: 'p1', label: 'Period 1', time: '08:00 - 08:45' },
-  { key: 'p2', label: 'Period 2', time: '08:45 - 09:30' },
-  { key: 'p3', label: 'Period 3', time: '09:30 - 10:15' },
-  { key: 'break', label: 'BREAK', time: '10:15 - 10:45', isBreak: true },
-  { key: 'p4', label: 'Period 4', time: '10:45 - 11:30' },
-  { key: 'p5', label: 'Period 5', time: '11:30 - 12:15' },
+  { key: 'p1', label: 'Period 1', start: '08:00', end: '08:45' },
+  { key: 'p2', label: 'Period 2', start: '08:45', end: '09:30' },
+  { key: 'p3', label: 'Period 3', start: '09:30', end: '10:15' },
+  { key: 'break', label: 'BREAK', start: '10:15', end: '10:45', isBreak: true },
+  { key: 'p4', label: 'Period 4', start: '10:45', end: '11:30' },
+  { key: 'p5', label: 'Period 5', start: '11:30', end: '12:15' },
 ]
 
 const blank = {
@@ -25,11 +25,25 @@ const blank = {
   room: '',
 }
 
-function periodKeyFromTimes(start) {
+function periodKeyFromTimes(start, periods) {
   const s = String(start || '').slice(0, 5)
-  const hit = DEFAULT_PERIODS.find((p) => !p.isBreak && p.time.startsWith(s))
+  const hit = (periods || DEFAULT_PERIODS).find((p) => !p.isBreak && p.start === s)
   if (hit) return hit.key
   return s
+}
+
+function cleanTimetableError(err) {
+  const raw = err?.response?.data?.error || err?.response?.data?.message || err?.message || ''
+  if (/teacherId|Cast to ObjectId|ObjectId/i.test(raw)) {
+    return 'Please select a teacher, or leave teacher empty only if your school allows unassigned slots.'
+  }
+  if (/classSectionId|academicYearId|subjectId/i.test(raw) && /Cast|required|validation/i.test(raw)) {
+    return 'Please fill Academic Year, Class, and Subject before saving.'
+  }
+  if (/validation failed/i.test(raw)) {
+    return 'Could not save this slot. Check year, class, subject, day and times.'
+  }
+  return raw || 'Unable to save timetable entry.'
 }
 
 export default function Timetable() {
@@ -45,6 +59,7 @@ export default function Timetable() {
   const [error, setError] = useState('')
   const [filterClass, setFilterClass] = useState('')
   const [filterYear, setFilterYear] = useState('')
+  const [periods, setPeriods] = useState(() => DEFAULT_PERIODS.map((p) => ({ ...p })))
 
   useEffect(() => {
     const load = async () => {
@@ -82,18 +97,56 @@ export default function Timetable() {
     const map = {}
     for (const e of filtered) {
       const day = e.day || 'Monday'
-      const pk = periodKeyFromTimes(e.startTime)
+      const pk = periodKeyFromTimes(e.startTime, periods)
       if (!map[pk]) map[pk] = {}
       map[pk][day] = e
     }
     return map
-  }, [filtered])
+  }, [filtered, periods])
+
+  const addPeriod = () => {
+    setPeriods((prev) => {
+      const numbered = prev.filter((p) => !p.isBreak)
+      const n = numbered.length + 1
+      const last = [...prev].reverse().find((p) => !p.isBreak) || { end: '12:15' }
+      const start = last.end || '12:15'
+      // +45 min
+      const [h, m] = String(start).split(':').map(Number)
+      const endM = (h * 60 + m + 45)
+      const end = `${String(Math.floor(endM / 60) % 24).padStart(2, '0')}:${String(endM % 60).padStart(2, '0')}`
+      return [...prev, { key: `p${n}_${Date.now()}`, label: `Period ${n}`, start, end }]
+    })
+  }
+
+  const updatePeriodTime = (key, field, value) => {
+    setPeriods((prev) => prev.map((p) => (p.key === key ? { ...p, [field]: value } : p)))
+  }
+
+  const openSlot = (day, period) => {
+    setError('')
+    setForm({
+      ...blank,
+      day,
+      startTime: period.start,
+      endTime: period.end,
+      academicYearId: filterYear || blank.academicYearId,
+      classSectionId: filterClass || blank.classSectionId,
+    })
+    setShowForm(true)
+  }
 
   const save = async (event) => {
     event.preventDefault()
+    setError('')
     try {
       const payload = { ...form, schoolId }
       delete payload._id
+      if (!payload.teacherId) delete payload.teacherId
+      if (!payload.room) delete payload.room
+      if (!payload.academicYearId || !payload.classSectionId || !payload.subjectId) {
+        setError('Please select Academic Year, Class, and Subject.')
+        return
+      }
       if (form._id) {
         const response = await axios.patch(`${API_BASE_URL}/timetable/${form._id}`, payload)
         setEntries((current) => current.map((e) => (e._id === form._id ? response.data : e)))
@@ -104,7 +157,7 @@ export default function Timetable() {
       setShowForm(false)
       setForm(blank)
     } catch (e) {
-      setError(e.response?.data?.error || 'Unable to save timetable entry.')
+      setError(cleanTimetableError(e))
     }
   }
 
@@ -128,7 +181,7 @@ export default function Timetable() {
     <>
       <style>{`
         @media print {
-          .no-print, aside, .app-sidebar, header, nav, button, .tt-toolbar { display: none !important; }
+          .no-print, aside, .app-sidebar, header, nav, button, .tt-toolbar, input[type=time] { display: none !important; }
           body { background: white !important; }
           .tt-print-root { margin: 0; padding: 0; }
           .tt-grid { page-break-inside: avoid; }
@@ -150,8 +203,8 @@ export default function Timetable() {
             <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl text-sm font-bold border bg-white flex items-center gap-2" style={{ borderColor: '#e2e8f0' }}>
               <Printer size={16} /> Export / Print
             </button>
-            <button type="button" onClick={() => { setForm(blank); setShowForm(true) }} className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-2" style={{ background: '#0284c7' }}>
-              <Plus size={16} /> Add Slot
+            <button type="button" onClick={addPeriod} className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-2" style={{ background: '#0284c7' }}>
+              <Plus size={16} /> Add Period
             </button>
           </div>
         }
@@ -173,11 +226,31 @@ export default function Timetable() {
                 </tr>
               </thead>
               <tbody>
-                {DEFAULT_PERIODS.map((period) => (
+                {periods.map((period) => (
                   <tr key={period.key} style={{ background: period.isBreak ? '#e0f2fe' : '#fff' }}>
                     <td className="p-3 align-top border-b font-semibold text-slate-700" style={{ borderColor: '#e2e8f0' }}>
                       <div>{period.label}</div>
-                      <div className="text-xs font-normal text-slate-400">{period.time}</div>
+                      <div className="no-print flex flex-wrap gap-1 mt-1 items-center">
+                        <input
+                          type="time"
+                          value={period.start}
+                          onChange={(e) => updatePeriodTime(period.key, 'start', e.target.value)}
+                          className="text-[11px] px-1 py-0.5 rounded border bg-white"
+                          style={{ borderColor: '#e2e8f0' }}
+                          title="Start time"
+                        />
+                        <span className="text-slate-400 text-[11px]">–</span>
+                        <input
+                          type="time"
+                          value={period.end}
+                          onChange={(e) => updatePeriodTime(period.key, 'end', e.target.value)}
+                          className="text-[11px] px-1 py-0.5 rounded border bg-white"
+                          style={{ borderColor: '#e2e8f0' }}
+                          title="End time"
+                        />
+                      </div>
+                      <div className="text-xs font-normal text-slate-400 print:block hidden">{period.start} – {period.end}</div>
+                      <div className="text-xs font-normal text-slate-400 no-print sm:hidden">{period.start} – {period.end}</div>
                     </td>
                     {DAYS.map((day) => {
                       if (period.isBreak) {
@@ -196,44 +269,52 @@ export default function Timetable() {
                               <div className="text-[11px] font-semibold text-sky-700 mt-0.5">
                                 {entry.classSectionId?.name || classLabel(entry.classSectionId?._id || entry.classSectionId)}
                               </div>
-                              {teacherName(entry) && <div className="text-xs text-slate-500 mt-0.5">{teacherName(entry)}</div>}
-                              {entry.room && <div className="mt-1 inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-50 text-sky-700">{entry.room}</div>}
+                              {teacherName(entry) ? (
+                                <div className="text-[11px] text-slate-500 mt-0.5">{teacherName(entry)}</div>
+                              ) : null}
+                              {entry.room ? (
+                                <span className="inline-block mt-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600">{entry.room}</span>
+                              ) : null}
                               <div className="no-print flex gap-1 mt-2">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setForm({
+                                      _id: entry._id,
                                       academicYearId: entry.academicYearId?._id || entry.academicYearId || '',
                                       classSectionId: entry.classSectionId?._id || entry.classSectionId || '',
                                       subjectId: entry.subjectId?._id || entry.subjectId || '',
                                       teacherId: entry.teacherId?._id || entry.teacherId || '',
-                                      day: entry.day || 'Monday',
-                                      startTime: entry.startTime || '08:00',
-                                      endTime: entry.endTime || '08:45',
+                                      day: entry.day || day,
+                                      startTime: String(entry.startTime || period.start).slice(0, 5),
+                                      endTime: String(entry.endTime || period.end).slice(0, 5),
                                       room: entry.room || '',
-                                      _id: entry._id,
                                     })
                                     setShowForm(true)
                                   }}
-                                  className="px-2 py-0.5 rounded text-[11px] font-bold border bg-white text-slate-600"
+                                  className="text-[11px] px-2 py-0.5 rounded border text-slate-600"
                                   style={{ borderColor: '#e2e8f0' }}
-                                  title="Edit"
                                 >
-                                  <Pencil size={12} className="inline" /> Edit
+                                  Edit
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => remove(entry._id)}
-                                  className="px-2 py-0.5 rounded text-[11px] font-bold border bg-white text-rose-600"
-                                  style={{ borderColor: '#fecdd3' }}
-                                  title="Delete"
+                                  className="text-[11px] px-2 py-0.5 rounded border text-rose-600 border-rose-200"
                                 >
-                                  <Trash2 size={12} className="inline" /> Del
+                                  Del
                                 </button>
                               </div>
                             </div>
                           ) : (
-                            <div className="h-14 rounded-xl border border-dashed flex items-center justify-center text-xs text-slate-300" style={{ borderColor: '#e2e8f0' }}>Free Period</div>
+                            <button
+                              type="button"
+                              onClick={() => openSlot(day, period)}
+                              className="no-print w-full min-h-[64px] rounded-xl border border-dashed text-xs font-semibold text-slate-400 hover:text-sky-700 hover:border-sky-300 hover:bg-sky-50 transition"
+                              style={{ borderColor: '#e2e8f0' }}
+                            >
+                              + Slot
+                            </button>
                           )}
                         </td>
                       )
@@ -243,7 +324,7 @@ export default function Timetable() {
               </tbody>
             </table>
           </div>
-          {!filtered.length && <p className="no-print text-center text-sm text-slate-400 mt-6">No timetable entries for this filter. Click Add Slot to create one.</p>}
+          {!filtered.length && <p className="no-print text-center text-sm text-slate-400 mt-6">No timetable entries for this filter. Use + Slot on a day cell, or Add Period for more rows.</p>}
         </div>
         {showForm && (
           <div className="no-print fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,.55)' }}>
