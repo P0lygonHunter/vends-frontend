@@ -3,6 +3,7 @@ import axios from 'axios'
 import PageLayout from '../components/PageLayout'
 import { fetchSubscriptionLifecycle } from '../utils/subscriptionLock'
 import API_BASE_URL from '../config/api'
+import { fetchParentContacts, phonesFromStudent, matchParentContact } from '../utils/seParentMatch'
 
 export default function Reports() {
   const [readOnly, setReadOnly] = useState(false);
@@ -154,27 +155,9 @@ export default function Reports() {
 
       const st = report.student || {}
       const roll = String(st.rollNumber || '').trim()
-      const nameToken = String(st.name || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-      const fatherToken = String(st.fatherName || st.parentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-      const phones = [st.phone, st.parentPhone, st.fatherPhone]
-        .filter(Boolean)
-        .map((p) => String(p).replace(/\D/g, ''))
-        .filter((p) => p.length >= 7)
-
-      const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
-      const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-      const match = contacts.find((c) => {
-        const cName = (c.name || '').toLowerCase()
-        const preview = (c.lastMessagePreview || '').toLowerCase()
-        const cPhone = String(c.phone || '').replace(/\D/g, '')
-        const linkedIds = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : [])].map(String)
-        if (st._id && linkedIds.includes(String(st._id))) return true
-        if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true
-        if (fatherToken && fatherToken.length > 2 && cName.includes(fatherToken)) return true
-        if (nameToken && nameToken.length > 2 && (cName.includes(nameToken) || preview.includes(nameToken))) return true
-        if (roll && (cName.includes(roll.toLowerCase()) || preview.includes(roll.toLowerCase()))) return true
-        return false
-      })
+      const phones = phonesFromStudent(st)
+      const contacts = await fetchParentContacts()
+      const match = matchParentContact(contacts, { studentId: st._id, phones })
 
       await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
         type: 'report_message',
@@ -184,13 +167,15 @@ export default function Reports() {
         grade: st.className || st.grade || '',
         parentId: match?.participantId || match?._id || null,
         parentName: match?.name || '',
-        parentPhone: match?.phone || '',
+        parentPhone: match?.phone || phones[0] || '',
+        rollNumber: roll,
         groupKey: `report:${st._id || roll || Date.now()}`,
+        meta: { rollNo: roll },
       })
       setSendMsg(
         match
-          ? `Queued for ${match.name || 'parent'} in AI Actions (Pending). Open AI Actions to Approve & send.`
-          : 'Queued in AI Actions without a parent match — open AI Actions, link parent if needed, then Approve & send.'
+          ? `Queued (phone/ID · Roll ${roll || '—'}) in AI Actions → Pending. Approve & send.`
+          : 'Queued without SE parent — register parent with this student phone + roll, then Approve.'
       )
     } catch (e) {
       setSendMsg(e.response?.data?.error || 'Could not queue report')

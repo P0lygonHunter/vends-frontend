@@ -3,6 +3,15 @@ import { useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import API_BASE_URL from '../config/api'
 import PageLayout from '../components/PageLayout'
+import {
+  fetchParentContacts,
+  fetchStudents,
+  findStudent,
+  phonesFromStudent,
+  matchParentContact,
+  sendToParentContact,
+  resolveAndSendToParent,
+} from '../utils/seParentMatch'
 
 const tabs = ['pending', 'sent', 'rejected', 'failed', 'all']
 
@@ -178,22 +187,17 @@ export default function AIActions() {
           const filtered = classNames.filter(
             (n) => n.toLowerCase() === cName.toLowerCase() || n.toLowerCase().includes(cName.toLowerCase().split(' ')[0])
           )
-          if (filtered.length) targetClassNames = filtered
-          else targetClassNames = [cName]
+          targetClassNames = filtered.length ? filtered : [cName]
         }
       }
 
-      let sent = 0
-      let failed = 0
       const schoolId = localStorage.getItem('schoolId')
+      const [contacts, students] = await Promise.all([fetchParentContacts(), fetchStudents(schoolId)])
+      let queued = 0
+      let skipped = 0
+      const seenParents = new Set()
 
-      // Parents: match contacts by linked students in target classes (or all)
       if (dsAudience === 'parents' || dsAudience === 'both') {
-        let students = []
-        try {
-          const sr = await axios.get(`${API_BASE_URL}/students/${schoolId}`)
-          students = Array.isArray(sr.data) ? sr.data : (sr.data?.students || [])
-        } catch (_) {}
         const classIds = new Set()
         if (dsClassFilter && dsClassFilter !== 'all') {
           classIds.add(String(dsClassFilter))
@@ -201,8 +205,8 @@ export default function AIActions() {
           targetClassNames.forEach((tn) => {
             const hit = classes.find((c) => {
               const cn = String(c.name || '').toLowerCase()
-              const t = tn.toLowerCase()
-              return cn === t || cn.includes(t) || t.includes(cn)
+              const tt = tn.toLowerCase()
+              return cn === tt || cn.includes(tt) || tt.includes(cn)
             })
             if (hit?._id) classIds.add(String(hit._id))
           })
@@ -212,91 +216,91 @@ export default function AIActions() {
           if (classIds.size && cid) return classIds.has(cid)
           if (!classIds.size) return true
           const cname = String(s.classSectionId?.name || s.className || '').toLowerCase()
-          return targetClassNames.some((t) => cname.includes(t.toLowerCase().split(' ')[0]))
+          return targetClassNames.some((tt) => cname.includes(tt.toLowerCase().split(' ')[0]))
         })
-
-        const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
-        const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-        const matched = new Set()
         for (const st of classStudents) {
-          const phones = [st.phone, st.parentPhone, st.fatherPhone].filter(Boolean).map((p) => String(p).replace(/\D/g, ''))
-          const roll = String(st.rollNumber || '').toLowerCase()
-          const fname = String(st.fatherName || st.parentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-          const sname = String(st.name || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-          const contact = contacts.find((c) => {
-            const id = String(c.participantId || c._id || '')
-            if (matched.has(id)) return false
-            const cPhone = String(c.phone || '').replace(/\D/g, '')
-            const cName = (c.name || '').toLowerCase()
-            const preview = (c.lastMessagePreview || '').toLowerCase()
-            const linked = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : [])].map(String)
-            if (st._id && linked.includes(String(st._id))) return true
-            if (cPhone && phones.some((p) => p && (p.endsWith(cPhone) || cPhone.endsWith(p)))) return true
-            if (fname && fname.length > 2 && cName.includes(fname)) return true
-            if (roll && (cName.includes(roll) || preview.includes(roll))) return true
-            if (sname && sname.length > 2 && (cName.includes(sname) || preview.includes(sname))) return true
-            return false
-          })
-          if (!contact) { failed += 1; continue }
-          const pid = String(contact.participantId || contact._id || '')
-          if (matched.has(pid)) continue
-          matched.add(pid)
-          try {
-            const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-              participantType: contact.participantType || 'parent',
-              participantId: contact.participantId,
-            })
-            const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
-            if (!conversationId) { failed += 1; continue }
-            await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: msg })
-            sent += 1
-          } catch {
-            failed += 1
+          const phones = phonesFromStudent(st)
+          const contact = matchParentContact(contacts, { studentId: st._id, phones })
+          if (!contact) {
+            skipped += 1
+            continue
           }
-        }
-        // Fallback: if no student-linked matches, send to all parent contacts when All classes
-        if (sent === 0 && dsClassFilter === 'all' && contacts.length) {
-          for (const contact of contacts) {
-            try {
-              const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-                participantType: contact.participantType || 'parent',
-                participantId: contact.participantId,
-              })
-              const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
-              if (!conversationId) { failed += 1; continue }
-              await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: msg })
-              sent += 1
-            } catch {
-              failed += 1
-            }
+          const pid = String(contact.participantId || contact._id || '')
+          if (pid && seenParents.has(pid)) continue
+          if (pid) seenParents.add(pid)
+          const body = [
+            msg,
+            '',
+            `(For parent of ${st.name || 'student'} · Roll ${st.rollNumber || '—'})`,
+          ].join('\n')
+          try {
+            await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
+              type: 'date_sheet',
+              body,
+              studentId: st._id || null,
+              studentName: st.name || '',
+              grade: st.className || st.classSectionId?.name || '',
+              parentId: contact.participantId || contact._id || null,
+              parentName: contact.name || '',
+              parentPhone: contact.phone || phones[0] || '',
+              rollNumber: st.rollNumber || '',
+              groupKey: `date_sheet:${sheet.id || sheet.name}:${pid || st._id}`,
+              meta: { sheetId: sheet.id, sheetName: sheet.name, rollNo: st.rollNumber || '' },
+            })
+            queued += 1
+          } catch {
+            skipped += 1
           }
         }
       }
 
       if (dsAudience === 'teachers' || dsAudience === 'both') {
-        const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'teacher' } })
-        const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-        const list = contacts.length ? contacts : teachers.map((t) => ({ participantType: 'teacher', participantId: t._id, name: t.name }))
-        for (const contact of list) {
-          try {
-            const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-              participantType: contact.participantType || 'teacher',
-              participantId: contact.participantId || contact._id,
-            })
-            const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
-            if (!conversationId) { failed += 1; continue }
-            await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: msg })
-            sent += 1
-          } catch {
-            failed += 1
+        try {
+          const { data: tContacts } = await axios.get(`${API_BASE_URL}/community/contacts`, {
+            params: { type: 'teacher' },
+          })
+          const tList = Array.isArray(tContacts) ? tContacts : tContacts?.contacts || []
+          const roster = tList.length
+            ? tList
+            : teachers.map((tt) => ({
+                participantType: 'teacher',
+                participantId: tt._id,
+                name: tt.name,
+                phone: tt.phone,
+              }))
+          for (const contact of roster) {
+            const pid = String(contact.participantId || contact._id || '')
+            if (!pid || seenParents.has(`t:${pid}`)) continue
+            seenParents.add(`t:${pid}`)
+            try {
+              await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
+                type: 'date_sheet',
+                body: msg,
+                teacherId: pid,
+                teacherName: contact.name || '',
+                parentId: pid,
+                parentName: contact.name || '',
+                groupKey: `date_sheet_teacher:${sheet.id}:${pid}`,
+                meta: { sheetId: sheet.id, sheetName: sheet.name, audience: 'teacher' },
+              })
+              queued += 1
+            } catch {
+              skipped += 1
+            }
           }
-        }
+        } catch (_) {}
       }
 
-      setDsMsg(`Date sheet "${sheet.name}" sent successfully: ${sent} delivered, ${failed} failed.`)
+      setDsMsg(
+        queued
+          ? `Date sheet queued: ${queued} draft(s) in AI Actions → Pending. Approve & send. Skipped ${skipped} (no phone/SE link).`
+          : `No drafts queued. Skipped ${skipped}. Register parents with student phone + roll, or check class filter.`
+      )
       setTypeFilter('date_sheet')
+      setStatus('pending')
+      await load()
     } catch (err) {
-      setDsMsg(err.response?.data?.error || 'Failed to send date sheet')
+      setDsMsg(err.response?.data?.error || 'Date sheet queue failed')
     } finally {
       setDsBusyId(null)
     }
@@ -351,31 +355,34 @@ export default function AIActions() {
     setResultMsg('')
     try {
       const rolls = []
+      const allStudents = await fetchStudents(schoolId)
       if (resultRoll.trim()) {
         rolls.push(resultRoll.trim())
       } else if (resultClassId === 'all') {
-        const { data } = await axios.get(`${API_BASE_URL}/students/${schoolId}`)
-        const list = Array.isArray(data) ? data : data?.students || []
-        list.forEach((s) => { if (s.rollNumber) rolls.push(String(s.rollNumber)) })
+        allStudents.forEach((s) => {
+          if (s.rollNumber) rolls.push(String(s.rollNumber))
+        })
       } else if (resultClassId) {
-        const { data } = await axios.get(`${API_BASE_URL}/students/${schoolId}`)
-        const list = Array.isArray(data) ? data : data?.students || []
-        list.filter((s) => String(s.classSectionId?._id || s.classSectionId) === resultClassId)
-          .forEach((s) => { if (s.rollNumber) rolls.push(String(s.rollNumber)) })
+        allStudents
+          .filter((s) => String(s.classSectionId?._id || s.classSectionId) === resultClassId)
+          .forEach((s) => {
+            if (s.rollNumber) rolls.push(String(s.rollNumber))
+          })
       }
       if (!rolls.length) {
         setResultMsg('No students found for this selection.')
         setResultBusy(false)
         return
       }
-      const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
-      const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-      let sent = 0
-      let failed = 0
+      const contacts = await fetchParentContacts()
+      let queued = 0
+      let skipped = 0
       for (const roll of rolls) {
         try {
-          const { data } = await axios.get(`${API_BASE_URL}/exams/${schoolId}/student-report`, { params: { rollNumber: roll } })
-          const st = data.student || {}
+          const { data } = await axios.get(`${API_BASE_URL}/exams/${schoolId}/student-report`, {
+            params: { rollNumber: roll },
+          })
+          const st = data.student || findStudent(allStudents, { roll }) || {}
           const name = st.name || 'student'
           const className = st.className || ''
           const subs = data.subjects || []
@@ -385,171 +392,76 @@ export default function AIActions() {
           const obtained = subs.reduce((a, s) => a + (Number(s.obtainedMarks) || 0), 0)
           const total = subs.reduce((a, s) => a + (Number(s.maximumMarks) || 0), 0)
           const pct = total > 0 ? ((obtained / total) * 100).toFixed(2) : '0.00'
-          const teacherName = teachers.find((t) => t._id === resultTeacherId)?.name
+          const teacherName = teachers.find((tt) => tt._id === resultTeacherId)?.name
           const lines = [
             'Assalam o alaikum dear parents,',
             '',
             `Result card for ${name} (Roll ${roll}).`,
             className ? `Class: ${className}` : '',
-            data.subjects?.[0]?.examName ? `Exam: ${data.subjects[0].examName}` : '',
-            data.attendance?.rate != null ? `Attendance: ${data.attendance.rate}%` : '',
-            teacherName ? `Class teacher: ${teacherName}` : '',
             '',
             'Marks:',
             ...subjectLines,
             '',
-            `Total: ${obtained}/${total} · ${pct}%`,
+            `Total: ${obtained}/${total} (${pct}%)`,
+            teacherName ? `Class teacher: ${teacherName}` : '',
             '',
             '— School Admin (Synapse EduCore)',
-          ].filter(Boolean).join('\n')
+          ]
+            .filter((x) => x !== '')
+            .join('\n')
 
-          const nameToken = name.toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-          const fatherToken = String(st.fatherName || st.parentName || st.guardianName || data.fatherName || '')
-            .toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-          const phones = [st.phone, st.parentPhone, st.fatherPhone, st.guardianPhone, data.parentPhone]
-            .filter(Boolean).map((p) => String(p).replace(/\D/g, '')).filter((p) => p.length >= 7)
-          const match = contacts.find((c) => {
-            const cName = (c.name || '').toLowerCase()
-            const preview = (c.lastMessagePreview || '').toLowerCase()
-            const cPhone = String(c.phone || '').replace(/\D/g, '')
-            const linkedIds = [c.studentId, c.linkedStudentId, ...(Array.isArray(c.studentIds) ? c.studentIds : []), ...(Array.isArray(c.linkedStudentIds) ? c.linkedStudentIds : [])].map(String)
-            if (st._id && linkedIds.includes(String(st._id))) return true
-            if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true
-            if (fatherToken && fatherToken.length > 2 && cName.includes(fatherToken)) return true
-            if (nameToken && nameToken.length > 2 && (cName.includes(nameToken) || preview.includes(nameToken))) return true
-            if (roll && (cName.includes(String(roll).toLowerCase()) || preview.includes(String(roll).toLowerCase()) || String(c.rollNumber || '') === String(roll))) return true
-            return false
+          const phones = phonesFromStudent(st)
+          const match = matchParentContact(contacts, { studentId: st._id, phones })
+          if (!match) {
+            skipped += 1
+            continue
+          }
+          await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
+            type: 'result_card',
+            body: lines,
+            studentId: st._id || null,
+            studentName: name,
+            grade: className,
+            parentId: match.participantId || match._id || null,
+            parentName: match.name || '',
+            parentPhone: match.phone || phones[0] || '',
+            rollNumber: roll,
+            groupKey: `result_card:${st._id || roll}`,
+            meta: { rollNo: roll },
           })
-          if (!match) { failed += 1; continue }
-          const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-            participantType: match.participantType || 'parent',
-            participantId: match.participantId,
-          })
-          const conversationId = openRes.data?.conversation?._id || openRes.data?.conversationId
-          if (!conversationId) { failed += 1; continue }
-          await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, { text: lines })
-          sent += 1
+          queued += 1
         } catch {
-          failed += 1
+          skipped += 1
         }
       }
-      setResultMsg(`Results sent: ${sent}. Failed / no parent match: ${failed}. (Text only — PDF after R2.)`)
-      if (sent > 0) {
-        setResultSendLog((prev) => [
-          {
-            id: `local-${Date.now()}`,
-            at: new Date().toISOString(),
-            summary: resultRoll.trim()
-              ? `Result text sent for roll ${resultRoll.trim()}${resultPreview?.name ? ` (${resultPreview.name})` : ''}`
-              : `Result text sent (${sent} parent match${sent > 1 ? 'es' : ''})`,
-            sent,
-            failed,
-            status: 'sent',
-          },
-          ...prev,
-        ].slice(0, 50))
+      setResultMsg(
+        `Queued ${queued} result draft(s) in AI Actions → Pending. Skipped ${skipped} (no marks or no SE parent phone). Approve & send from the list below.`
+      )
+      if (queued > 0) {
+        setResultSendLog((prev) =>
+          [
+            {
+              id: `local-${Date.now()}`,
+              at: new Date().toISOString(),
+              summary: resultRoll.trim()
+                ? `Result queued for roll ${resultRoll.trim()}`
+                : `Result queued for ${queued} student(s)`,
+              sent: queued,
+              failed: skipped,
+              status: 'queued',
+            },
+            ...prev,
+          ].slice(0, 50)
+        )
       }
       setTypeFilter('result_card')
-      setStatus('all')
+      setStatus('pending')
+      await load()
     } catch (err) {
-      setResultMsg(err.response?.data?.error || 'Result send failed')
+      setResultMsg(err.response?.data?.error || 'Result queue failed')
     } finally {
       setResultBusy(false)
     }
-  }
-
-
-  const polishOne = async (id) => {
-    const action = actions.find((a) => String(a._id) === String(id))
-    if (!action) {
-      setMsg('Draft not found. Refresh and try again.')
-      return
-    }
-    const original = String(action.body || '').trim()
-    if (!original) {
-      setMsg('This draft has no text to polish.')
-      return
-    }
-    setBusy(true)
-    setMsg('Polishing with AI…')
-    try {
-      const res = await axios.post(`${API_BASE_URL}/ai/actions/${id}/polish`, {}, { headers: h() })
-      if (res.data?.unchanged) {
-        setMsg(res.data.message || 'AI kept the same wording. No tokens used.')
-        return
-      }
-      const polished = String(res.data?.body || res.data?.draft?.body || '').trim()
-      if (!polished) {
-        setMsg(res.data?.error || 'AI returned empty text.')
-        return
-      }
-      setMsg(res.data?.message || 'AI Polish applied. Review the text, then Approve & send.')
-      setEditId(id)
-      setEditBody(polished)
-      await load()
-    } catch (err) {
-      setMsg(err.response?.data?.error || err.message || 'AI Polish failed')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const generateFees = async (useAi = false) => {
-    setBusy(true); setMsg('')
-    try {
-      const res = await axios.post(`${API_BASE_URL}/ai/actions/generate`, { types: ['fee_reminder'], useAi }, { headers: h() })
-      setMsg(`Fee drafts created: ${res.data.created}. Skipped ${res.data.skipped || 0} (no parent linked).`)
-      setTypeFilter('fee_reminder'); setStatus('pending'); setSelected({}); await load()
-    } catch (err) { setMsg(err.response?.data?.error || 'Fee generate failed') }
-    finally { setBusy(false) }
-  }
-
-  const generateAbsences = async (useAi = false) => {
-    setBusy(true); setMsg('')
-    try {
-      const res = await axios.post(`${API_BASE_URL}/ai/actions/generate`, { types: ['absence_today'], useAi }, { headers: h() })
-      setMsg(`Absence drafts created: ${res.data.created}. Skipped ${res.data.skipped || 0} (no parent linked).`)
-      setTypeFilter('absence_today'); setStatus('pending'); setSelected({}); await load()
-    } catch (err) { setMsg(err.response?.data?.error || 'Absence generate failed') }
-    finally { setBusy(false) }
-  }
-
-  const monthly = async () => {
-    setBusy(true); setMsg('')
-    try {
-      const res = await axios.post(`${API_BASE_URL}/ai/actions/monthly`, {}, { headers: h() })
-      const n = Number(res.data.created ?? 0)
-      if (n > 0) {
-        setMsg(`Monthly reports: ${n} draft(s) ready under Monthly reports → Pending. Approve to send.`)
-      } else {
-        setMsg(
-          res.data.message && !/created/i.test(res.data.message)
-            ? res.data.message
-            : 'No monthly drafts created. Need: attendance records this month + student linked to a parent on SE Community.'
-        )
-      }
-      setTypeFilter('monthly_attendance'); setStatus('pending'); setSelected({}); await load()
-    } catch (err) { setMsg(err.response?.data?.error || 'Monthly failed') }
-    finally { setBusy(false) }
-  }
-
-  const weekly = async () => {
-    setBusy(true); setMsg('')
-    try {
-      const res = await axios.post(`${API_BASE_URL}/ai/actions/weekly`, {}, { headers: h() })
-      const n = Number(res.data.created ?? 0)
-      if (n > 0) {
-        setMsg(`Weekly summaries: ${n} draft(s) ready under Weekly reports → Pending. Approve to send.`)
-      } else {
-        setMsg(
-          res.data.message && !/created/i.test(res.data.message)
-            ? res.data.message
-            : 'No weekly drafts created. Need: absences in last 7 days + student linked to a parent on SE Community.'
-        )
-      }
-      setTypeFilter('weekly_summary'); setStatus('pending'); setSelected({}); await load()
-    } catch (err) { setMsg(err.response?.data?.error || 'Weekly failed') }
-    finally { setBusy(false) }
   }
 
   const resolveParentAndSend = async (action) => {
@@ -557,71 +469,18 @@ export default function AIActions() {
     const schoolId = localStorage.getItem('schoolId')
     const bodyText = String(action.body || '')
     const rollMatch = bodyText.match(/Roll\s*(\d+)/i) || bodyText.match(/\(Roll\s*(\d+)\)/i)
-    const roll = String(action.rollNumber || action.studentRoll || action.meta?.rollNo || (rollMatch && rollMatch[1]) || '').trim()
-    const sname = String(action.studentName || '').toLowerCase().split(/\s+/).filter(Boolean)[0] || ''
-    let phones = [action.parentPhone]
-      .filter(Boolean)
-      .map((p) => String(p).replace(/\D/g, ''))
-      .filter((p) => p.length >= 7)
+    const roll = String(
+      action.rollNumber || action.studentRoll || action.meta?.rollNo || (rollMatch && rollMatch[1]) || ''
+    ).trim()
     try {
-      const { data: contactsRes } = await axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'parent' } })
-      const contacts = Array.isArray(contactsRes) ? contactsRes : (contactsRes?.contacts || [])
-      let students = []
-      try {
-        const sr = await axios.get(`${API_BASE_URL}/students/${schoolId}`)
-        students = Array.isArray(sr.data) ? sr.data : (sr.data?.students || [])
-      } catch (_) {}
-      const st = students.find((s) => {
-        if (action.studentId && String(s._id) === String(action.studentId)) return true
-        if (roll && String(s.rollNumber || '') === roll) return true
-        if (sname && String(s.name || '').toLowerCase().includes(sname)) return true
-        return false
-      })
-      if (st) {
-        ;[st.parentPhone, st.guardianPhone, st.fatherPhone, st.phone, st.contactPhone]
-          .filter(Boolean)
-          .forEach((p) => {
-            const d = String(p).replace(/\D/g, '')
-            if (d.length >= 7 && !phones.includes(d)) phones.push(d)
-          })
-      }
-      const fatherToken = String(st?.fatherName || st?.parentName || st?.guardianName || action.parentName || '')
-        .toLowerCase()
-        .split(/\s+/)
-        .filter(Boolean)[0] || ''
-      const match = contacts.find((c) => {
-        const cName = (c.name || '').toLowerCase()
-        const preview = (c.lastMessagePreview || '').toLowerCase()
-        const cPhone = String(c.phone || '').replace(/\D/g, '')
-        const linked = [
-          c.studentId,
-          c.linkedStudentId,
-          ...(Array.isArray(c.studentIds) ? c.studentIds : []),
-          ...(Array.isArray(c.linkedStudentIds) ? c.linkedStudentIds : []),
-        ].map(String)
-        if (st?._id && linked.includes(String(st._id))) return true
-        if (action.studentId && linked.includes(String(action.studentId))) return true
-        if (cPhone && phones.some((p) => p.endsWith(cPhone) || cPhone.endsWith(p))) return true
-        if (fatherToken && fatherToken.length > 2 && cName.includes(fatherToken)) return true
-        if (sname && sname.length > 2 && (cName.includes(sname) || preview.includes(sname))) return true
-        if (roll && (cName.includes(roll) || preview.includes(roll))) return true
-        return false
-      })
-      if (!match) return false
-      const participantId = match.participantId || match._id
-      if (!participantId) return false
-      const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
-        participantType: match.participantType || 'parent',
-        participantId,
-      })
-      const conversationId =
-        openRes.data?.conversation?._id ||
-        openRes.data?.conversationId ||
-        openRes.data?._id
-      if (!conversationId) return false
-      await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, {
+      const result = await resolveAndSendToParent({
+        schoolId,
+        studentId: action.studentId,
+        roll,
         text: action.body || '',
       })
+      if (!result.ok) return false
+      const participantId = result.contact.participantId || result.contact._id
       try {
         await axios.post(
           `${API_BASE_URL}/ai/actions/${action._id}/approve`,
@@ -632,7 +491,12 @@ export default function AIActions() {
         try {
           await axios.patch(
             `${API_BASE_URL}/ai/actions/${action._id}`,
-            { status: 'sent', parentId: participantId, parentName: match.name || '', parentPhone: match.phone || '' },
+            {
+              status: 'sent',
+              parentId: participantId,
+              parentName: result.contact.name || '',
+              parentPhone: result.contact.phone || '',
+            },
             { headers: h() }
           )
         } catch (_) {}
@@ -815,7 +679,7 @@ export default function AIActions() {
         <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
           <h2 className="font-bold text-sm mb-2">Results → send to parents (SE)</h2>
           <p className="text-xs text-slate-500 mb-3">
-            1) Enter roll and click <strong>Load result</strong> to preview. 2) Then <strong>Auto-send</strong> to the linked parent. Or choose a class / All classes to send to every linked parent (text only for now).
+            1) Enter roll and click <strong>Load result</strong> to preview. 2) Then <strong>Queue</strong> (by roll or class). Drafts appear below — Approve &amp; send. Match is by phone + student ID only.
           </p>
           <div className="flex flex-wrap gap-2 items-center">
             <input
@@ -842,7 +706,7 @@ export default function AIActions() {
               ))}
             </select>
             <button type="button" disabled={resultBusy} onClick={sendResultToParentByRoll} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7' }}>
-              {resultBusy ? 'Sending…' : 'Auto-send result text'}
+              {resultBusy ? 'Queuing…' : 'Queue result to AI Actions'}
             </button>
           </div>
           {resultMsg && <p className="text-xs mt-2 font-semibold" style={{ color: '#0c4a6e' }}>{resultMsg}</p>}
@@ -867,7 +731,7 @@ export default function AIActions() {
             <button type="button" onClick={refreshDateSheets} className="text-xs font-semibold px-3 py-1.5 rounded-lg border" style={{ borderColor: '#e2e8f0' }}>Refresh list</button>
           </div>
           <p className="text-xs text-slate-500 mb-3">
-            Saved sheets from Date Sheet Generator appear here. Preview, delete, or send to parents and/or teachers in one click.
+            Saved sheets from Date Sheet Generator. Queue drafts for parents/teachers (match by phone + student ID), then Approve & send below.
           </p>
           <div className="flex flex-wrap gap-2 items-center mb-3">
             <select value={dsAudience} onChange={(e) => setDsAudience(e.target.value)} className="text-sm px-2 py-2 rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
@@ -906,7 +770,7 @@ export default function AIActions() {
                           {open ? 'Hide' : 'Preview'}
                         </button>
                         <button type="button" disabled={dsBusyId === sheet.id} onClick={() => sendDateSheet(sheet)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-70" style={{ background: '#0284c7' }}>
-                          {dsBusyId === sheet.id ? 'Sending…' : 'Send'}
+                          {dsBusyId === sheet.id ? 'Queuing…' : 'Queue'}
                         </button>
                         <button type="button" onClick={() => deleteDateSheet(sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 border border-rose-200">
                           Delete
