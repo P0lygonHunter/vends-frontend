@@ -703,36 +703,6 @@ export default function AIActions() {
     }
   }
 
-  const approve = async (id) => {
-    setBusy(true)
-    try {
-      const body = {}
-      const cls = eventClassById[id]
-      if (cls) body.classSectionId = cls
-      try {
-        const res = await axios.post(`${API_BASE_URL}/ai/actions/${id}/approve`, body, { headers: h() })
-        setMsg(res.data?.message || 'Sent via SE Community')
-        await load()
-        return
-      } catch (err) {
-        const action = actions.find((a) => String(a._id) === String(id))
-        const ok = await resolveParentAndSend(action)
-        if (ok) {
-          setMsg('Sent via SE Community (parent matched from contacts).')
-          await load()
-          return
-        }
-        const apiErr = err.response?.data?.error || err.response?.data?.message || ''
-        setMsg(
-          apiErr ||
-            'Approve failed — no parent linked on SE Community for this student. Register the parent (same phone as student record), then try again.'
-        )
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const reject = async (id) => {
     setBusy(true)
     try { await axios.post(`${API_BASE_URL}/ai/actions/${id}/reject`, {}, { headers: h() }); await load() }
