@@ -507,6 +507,135 @@ export default function AIActions() {
     }
   }
 
+
+  const generateFees = async (useAi = false) => {
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await axios.post(`${API_BASE_URL}/ai/actions/generate`, { types: ['fee_reminder'], useAi }, { headers: h() })
+      setMsg(`Fee drafts created: ${res.data.created ?? 0}. Skipped ${res.data.skipped || 0} (no parent linked).`)
+      setTypeFilter('fee_reminder')
+      setStatus('pending')
+      setSelected({})
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'Fee generate failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const generateAbsences = async (useAi = false) => {
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await axios.post(`${API_BASE_URL}/ai/actions/generate`, { types: ['absence_today'], useAi }, { headers: h() })
+      setMsg(`Absence drafts created: ${res.data.created ?? 0}. Skipped ${res.data.skipped || 0} (no parent linked).`)
+      setTypeFilter('absence_today')
+      setStatus('pending')
+      setSelected({})
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'Absence generate failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const weekly = async () => {
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await axios.post(`${API_BASE_URL}/ai/actions/weekly`, {}, { headers: h() })
+      const n = Number(res.data.created ?? 0)
+      if (n > 0) {
+        setMsg(`Weekly summaries: ${n} draft(s) ready under Weekly reports → Pending. Approve to send.`)
+      } else {
+        setMsg(
+          res.data.message && !/created/i.test(String(res.data.message))
+            ? res.data.message
+            : 'No weekly drafts created. Need: absences in last 7 days + student linked to a parent on SE Community.'
+        )
+      }
+      setTypeFilter('weekly_summary')
+      setStatus('pending')
+      setSelected({})
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'Weekly failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const monthly = async () => {
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await axios.post(`${API_BASE_URL}/ai/actions/monthly`, {}, { headers: h() })
+      const n = Number(res.data.created ?? 0)
+      if (n > 0) {
+        setMsg(`Monthly reports: ${n} draft(s) ready under Monthly reports → Pending. Approve to send.`)
+      } else {
+        setMsg(
+          res.data.message && !/created/i.test(String(res.data.message))
+            ? res.data.message
+            : 'No monthly drafts created. Need: attendance this month + student linked to a parent on SE Community.'
+        )
+      }
+      setTypeFilter('monthly_attendance')
+      setStatus('pending')
+      setSelected({})
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'Monthly failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const polishOne = async (id) => {
+    const action = actions.find((a) => String(a._id) === String(id))
+    if (!action) {
+      setMsg('Draft not found. Refresh and try again.')
+      return
+    }
+    const original = String(action.body || '').trim()
+    if (!original) {
+      setMsg('This draft has no text to polish.')
+      return
+    }
+    setBusy(true)
+    setMsg('Polishing with AI…')
+    try {
+      const res = await axios.post(
+        `${API_BASE_URL}/ai/ask`,
+        {
+          question:
+            'Rewrite this school-to-parent message. Keep every fact (names, amounts, dates, status, roll numbers). Make it clear, polite, and professional. Reply with ONLY the improved message — no title, no explanation.\n\n---\n' +
+            original,
+          webSearch: false,
+        },
+        { headers: h() }
+      )
+      let polished = String(res.data?.answer || res.data?.text || '').trim()
+      polished = polished.replace(/^```[\s\S]*?\n/, '').replace(/\n```$/, '').trim()
+      if (!polished || polished.length < 20) {
+        setMsg(res.data?.error || 'AI returned empty text. Check API keys / token budget.')
+        return
+      }
+      await axios.patch(`${API_BASE_URL}/ai/actions/${id}`, { body: polished }, { headers: h() })
+      setMsg('AI Polish applied. Review the text, then Approve & send.')
+      setEditId(id)
+      setEditBody(polished)
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || err.message || 'AI Polish failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const approve = async (id) => {
     setBusy(true)
     try {
