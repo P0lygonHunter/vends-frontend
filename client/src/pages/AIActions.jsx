@@ -464,49 +464,116 @@ export default function AIActions() {
     }
   }
 
-  const resolveParentAndSend = async (action) => {
-    if (!action) return false
+  const markActionSent = async (action, contact = {}) => {
+    const participantId = contact.participantId || contact._id || action.parentId || null
+    try {
+      await axios.post(
+        `${API_BASE_URL}/ai/actions/${action._id}/approve`,
+        { participantId, parentId: participantId },
+        { headers: h() }
+      )
+      return true
+    } catch (_) {
+      try {
+        await axios.patch(
+          `${API_BASE_URL}/ai/actions/${action._id}`,
+          {
+            status: 'sent',
+            parentId: participantId,
+            parentName: contact.name || action.parentName || '',
+            parentPhone: contact.phone || action.parentPhone || '',
+          },
+          { headers: h() }
+        )
+        return true
+      } catch {
+        return false
+      }
+    }
+  }
+
+  /** Send one pending action to SE chat using parentId first, then phone/studentId */
+  const deliverActionToSe = async (action) => {
+    if (!action) throw new Error('Draft not found')
+    const text = String(action.body || '').trim()
+    if (!text) throw new Error('Draft has no message text')
+
+    // 1) Already linked parent on the draft card
+    if (action.parentId) {
+      await sendToParentContact(
+        {
+          participantId: action.parentId,
+          participantType: action.type === 'teacher_message' || action.meta?.audience === 'teacher' ? 'teacher' : 'parent',
+          name: action.parentName,
+          phone: action.parentPhone,
+        },
+        text
+      )
+      await markActionSent(action, { participantId: action.parentId, name: action.parentName, phone: action.parentPhone })
+      return { ok: true, how: 'parentId' }
+    }
+
+    // 2) Phone / studentId resolve
     const schoolId = localStorage.getItem('schoolId')
-    const bodyText = String(action.body || '')
+    const bodyText = text
     const rollMatch = bodyText.match(/Roll\s*(\d+)/i) || bodyText.match(/\(Roll\s*(\d+)\)/i)
     const roll = String(
       action.rollNumber || action.studentRoll || action.meta?.rollNo || (rollMatch && rollMatch[1]) || ''
     ).trim()
-    try {
-      const result = await resolveAndSendToParent({
-        schoolId,
-        studentId: action.studentId,
-        roll,
-        text: action.body || '',
-      })
-      if (!result.ok) return false
-      const participantId = result.contact.participantId || result.contact._id
-      try {
-        await axios.post(
-          `${API_BASE_URL}/ai/actions/${action._id}/approve`,
-          { participantId, parentId: participantId },
-          { headers: h() }
-        )
-      } catch (_) {
-        try {
-          await axios.patch(
-            `${API_BASE_URL}/ai/actions/${action._id}`,
-            {
-              status: 'sent',
-              parentId: participantId,
-              parentName: result.contact.name || '',
-              parentPhone: result.contact.phone || '',
-            },
-            { headers: h() }
-          )
-        } catch (_) {}
-      }
-      return true
-    } catch {
-      return false
+    const result = await resolveAndSendToParent({
+      schoolId,
+      studentId: action.studentId,
+      roll,
+      text,
+    })
+    if (!result.ok) {
+      throw new Error(
+        'No SE parent chat for this draft. Parent must register with this student phone + roll.'
+      )
     }
+    await markActionSent(action, result.contact)
+    return { ok: true, how: 'resolved' }
   }
 
+  const approve = async (id) => {
+    setBusy(true)
+    setMsg('')
+    try {
+      const action = actions.find((a) => String(a._id) === String(id))
+      if (!action) {
+        setMsg('Draft not found — refresh the list.')
+        return
+      }
+      // Prefer client SE delivery (works for result_card / date_sheet even if backend approve lags)
+      try {
+        await deliverActionToSe(action)
+        setMsg('Sent via SE Community chat.')
+        await load()
+        return
+      } catch (seErr) {
+        // Last try: backend-only approve (fee/absence legacy)
+        try {
+          const body = {}
+          const cls = eventClassById[id]
+          if (cls) body.classSectionId = cls
+          if (action.parentId) body.parentId = action.parentId
+          const res = await axios.post(`${API_BASE_URL}/ai/actions/${id}/approve`, body, { headers: h() })
+          setMsg(res.data?.message || 'Sent via SE Community')
+          await load()
+          return
+        } catch (apiErr) {
+          setMsg(
+            seErr.message ||
+              apiErr.response?.data?.error ||
+              apiErr.response?.data?.message ||
+              'Approve & send failed'
+          )
+        }
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const generateFees = async (useAi = false) => {
     setBusy(true)
@@ -689,6 +756,11 @@ export default function AIActions() {
     if (typeFilter === 'monthly_attendance' && (t === 'monthly' || t === 'monthly_attendance' || t === 'monthly_report')) return true
     if (typeFilter === 'fee_reminder' && (t === 'fee' || t === 'fee_reminder')) return true
     if (typeFilter === 'absence_today' && (t === 'absence' || t === 'absence_today')) return true
+    if (typeFilter === 'result_card' && (t === 'result' || t === 'result_card')) return true
+    if (typeFilter === 'date_sheet' && (t === 'date_sheet' || t === 'datesheet')) return true
+    if (typeFilter === 'report_message' && (t === 'report' || t === 'report_message')) return true
+    if (typeFilter === 'teacher_message' && (t === 'teacher' || t === 'teacher_message')) return true
+    if (typeFilter === 'event_notice' && (t === 'event' || t === 'event_notice')) return true
     return false
   }
   const visibleActions = actions.filter((a) => typeMatches(a.type))
@@ -702,13 +774,27 @@ export default function AIActions() {
 
   const bulkApprove = async () => {
     const ids = Object.keys(selected).filter((k) => selected[k])
-    if (!ids.length) return
+    if (!ids.length) {
+      setMsg('Select one or more pending drafts first.')
+      return
+    }
     setBusy(true)
-    try {
-      const res = await axios.post(`${API_BASE_URL}/ai/actions/approve-bulk`, { ids }, { headers: h() })
-      setMsg(`Sent ${res.data.sent}, failed ${res.data.failed}`); setSelected({}); await load()
-    } catch (err) { setMsg(err.response?.data?.error || 'Bulk failed') }
-    finally { setBusy(false) }
+    setMsg('')
+    let sent = 0
+    let failed = 0
+    for (const id of ids) {
+      const action = actions.find((a) => String(a._id) === String(id))
+      try {
+        await deliverActionToSe(action)
+        sent += 1
+      } catch {
+        failed += 1
+      }
+    }
+    setMsg(`Sent ${sent}, failed ${failed}.`)
+    setSelected({})
+    await load()
+    setBusy(false)
   }
 
 
@@ -917,6 +1003,7 @@ export default function AIActions() {
         </div>
 
         {msg && <div className="mb-4 px-4 py-3 rounded-xl text-sm" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{msg}</div>}
+        <div className="text-xs font-semibold text-slate-500 mb-1">Type filter</div>
         <div className="flex flex-wrap gap-2 mb-3">
           {TYPE_TABS.map((t) => (
             <button
