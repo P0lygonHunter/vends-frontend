@@ -465,34 +465,6 @@ export default function AIActions() {
     }
   }
 
-  const markActionSent = async (action, contact = {}) => {
-    const participantId = contact.participantId || contact._id || action.parentId || null
-    try {
-      await axios.post(
-        `${API_BASE_URL}/ai/actions/${action._id}/approve`,
-        { participantId, parentId: participantId },
-        { headers: h() }
-      )
-      return true
-    } catch (_) {
-      try {
-        await axios.patch(
-          `${API_BASE_URL}/ai/actions/${action._id}`,
-          {
-            status: 'sent',
-            parentId: participantId,
-            parentName: contact.name || action.parentName || '',
-            parentPhone: contact.phone || action.parentPhone || '',
-          },
-          { headers: h() }
-        )
-        return true
-      } catch {
-        return false
-      }
-    }
-  }
-
   /** Send one pending action to SE chat using parentId first, then phone/studentId */
   const markActionSent = async (action, contact = {}) => {
     const participantId = contact.participantId || contact._id || action.parentId || null
