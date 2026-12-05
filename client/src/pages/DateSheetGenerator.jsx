@@ -234,7 +234,16 @@ export default function DateSheetGenerator() {
     localStorage.setItem(SHEET_KEY, JSON.stringify(all.slice(0, 20)))
 
     const schoolId = localStorage.getItem('schoolId')
-    const validRows = (rows || []).filter((r) => String(r.subject || '').trim() && String(r.date || '').trim())
+    const validRowsRaw = (rows || []).filter((r) => String(r.subject || '').trim() && String(r.date || '').trim())
+    // One exam row per subject + class (second Physics on same class is not a second column)
+    const seenSub = new Set()
+    const validRows = []
+    for (const r of validRowsRaw) {
+      const k = `${String(r.subject).trim().toLowerCase()}|${String(r.className || '').trim().toLowerCase()}`
+      if (seenSub.has(k)) continue
+      seenSub.add(k)
+      validRows.push(r)
+    }
     if (!schoolId || !validRows.length) {
       alert('Saved locally: ' + entry.name + (validRows.length ? '' : '\n(No exam rows to sync — add date + subject.)'))
       return
@@ -325,13 +334,28 @@ export default function DateSheetGenerator() {
         }
       }
 
+      // Confirm what is actually in Exams for this sheet name
+      let listedSubjects = []
+      try {
+        const { data: allEx } = await axios.get(`${API_BASE_URL}/exams/${schoolId}`)
+        const list = Array.isArray(allEx) ? allEx : []
+        listedSubjects = list
+          .filter((e) => String(e.name || '').trim() === name.trim())
+          .map((e) => `${e.subject || '?'} (${e.classSectionId?.name || 'class'})`)
+      } catch (_) {}
+
       const parts = [`Saved: ${entry.name}`]
-      parts.push(`Exams & Results: ${created} new, ${skipped} already listed, ${failed} failed`)
-      if (unmatched.length) parts.push(`Class not found: ${unmatched.join(', ')} — create exact name in Classes module`)
+      parts.push(`Sync attempts: ${created} new, ${skipped} already listed, ${failed} failed`)
+      if (unmatched.length) parts.push(`Class not found: ${unmatched.join(', ')} — name must match Classes module`)
       if (failedRows.length) {
         parts.push('Errors: ' + failedRows.slice(0, 6).map((f) => `${f.subject}: ${f.error}`).join('; '))
       }
-      parts.push('Exams & Results should list one row per subject. Enter Marks opens all subjects for that exam name + class.')
+      if (listedSubjects.length) {
+        parts.push('Now in Exams & Results for this name:\n• ' + listedSubjects.join('\n• '))
+      } else {
+        parts.push('WARNING: No exam rows found in Exams for this name. Check class name matches Classes module exactly.')
+      }
+      parts.push('Note: same subject twice on one sheet = one subject column (not two).')
       alert(parts.join('\n'))
     } catch (err) {
       alert(`Saved locally: ${entry.name}\nCould not sync to Exams: ${err.response?.data?.error || err.message}`)

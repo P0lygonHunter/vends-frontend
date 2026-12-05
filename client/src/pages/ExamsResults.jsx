@@ -1,34 +1,40 @@
-import { useEffect, useState } from 'react'
-import { Plus, Pencil, Trash2, ClipboardList } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Trash2, ClipboardList, ArrowLeft } from 'lucide-react'
 import axios from 'axios'
 import PageLayout from '../components/PageLayout'
 import API_BASE_URL from '../config/api'
 
-const blankForm = {
-  title: '',
-  classId: '',
-  academicYearId: '',
-  type: 'Term',
-  subject: '',
-  totalMarks: 100,
-  passingMarks: 33,
-  examDate: '',
-  resultDate: ''
+function classIdOf(exam) {
+  return String(exam?.classSectionId?._id || exam?.classSectionId || exam?.classId || '')
+}
+
+function classNameOf(exam) {
+  return exam?.classSectionId?.name || exam?.className || '—'
+}
+
+function sameExamGroup(a, b) {
+  if (!a || !b) return false
+  if (String(a.name || '') !== String(b.name || '')) return false
+  const ca = classIdOf(a)
+  const cb = classIdOf(b)
+  if (ca && cb) return ca === cb
+  return String(a.className || '') === String(b.className || '')
+}
+
+function formatDate(d) {
+  if (!d) return '—'
+  return new Date(d).toLocaleDateString('en-GB')
 }
 
 export default function ExamsResults() {
   const schoolId = localStorage.getItem('schoolId')
   const [exams, setExams] = useState([])
-  const [classes, setClasses] = useState([])
-  const [years, setYears] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [editingExam, setEditingExam] = useState(null)
-  const [form, setForm] = useState(blankForm)
 
-  const [marksExam, setMarksExam] = useState(null)
+  // null = list of exam sets; object = marks view for that set
+  const [activeSet, setActiveSet] = useState(null)
   const [marksGroup, setMarksGroup] = useState([])
   const [markRows, setMarkRows] = useState([])
   const [marksLoading, setMarksLoading] = useState(false)
@@ -38,16 +44,10 @@ export default function ExamsResults() {
     try {
       setLoading(true)
       setError('')
-      const [classRes, examRes, yearRes] = await Promise.allSettled([
-        axios.get(`${API_BASE_URL}/classes/${schoolId}`),
-        axios.get(`${API_BASE_URL}/exams/${schoolId}`),
-        axios.get(`${API_BASE_URL}/academic-years/${schoolId}`)
-      ])
-      if (classRes.status === 'fulfilled') setClasses(Array.isArray(classRes.value.data) ? classRes.value.data : [])
-      if (examRes.status === 'fulfilled') setExams(Array.isArray(examRes.value.data) ? examRes.value.data : [])
-      if (yearRes.status === 'fulfilled') setYears(Array.isArray(yearRes.value.data) ? yearRes.value.data : [])
+      const examRes = await axios.get(`${API_BASE_URL}/exams/${schoolId}`)
+      setExams(Array.isArray(examRes.data) ? examRes.data : [])
     } catch {
-      setError('Error loading data from server.')
+      setError('Error loading exams from server.')
     } finally {
       setLoading(false)
     }
@@ -57,141 +57,47 @@ export default function ExamsResults() {
     if (schoolId) loadData()
   }, [schoolId])
 
-  const openModal = (exam = null) => {
+  /** Group flat exam rows → one card per (name + class) */
+  const examSets = useMemo(() => {
+    const map = new Map()
+    for (const exam of exams) {
+      const key = `${String(exam.name || '').trim()}::${classIdOf(exam)}`
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          name: exam.name || 'Exam',
+          classId: classIdOf(exam),
+          className: classNameOf(exam),
+          subjects: [],
+          exams: [],
+          startDates: [],
+          endDates: [],
+        })
+      }
+      const g = map.get(key)
+      g.exams.push(exam)
+      if (exam.subject && !g.subjects.includes(exam.subject)) g.subjects.push(exam.subject)
+      if (exam.startDate) g.startDates.push(exam.startDate)
+      if (exam.endDate) g.endDates.push(exam.endDate)
+    }
+    return [...map.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)))
+  }, [exams])
+
+  const openSetMarks = async (set) => {
     setError('')
-    if (exam) {
-      setEditingExam(exam)
-      setForm({
-        title: exam.name || exam.title || '',
-        classId: exam.classSectionId?._id || exam.classSectionId || '',
-        academicYearId: exam.academicYearId?._id || exam.academicYearId || '',
-        type: exam.type || 'Term',
-        subject: exam.subject || '',
-        totalMarks: exam.maximumMarks || 100,
-        passingMarks: exam.passMarks || 33,
-        examDate: exam.startDate ? String(exam.startDate).split('T')[0] : '',
-        resultDate: exam.endDate ? String(exam.endDate).split('T')[0] : ''
-      })
-    } else {
-      setEditingExam(null)
-      const currentYear = years.find((y) => y.isCurrent)
-      setForm({ ...blankForm, academicYearId: currentYear?._id || '' })
-    }
-    setIsModalOpen(true)
-  }
-
-  const saveExam = async (e) => {
-    e.preventDefault()
-    try {
-      const base = {
-        schoolId,
-        name: form.title,
-        classSectionId: form.classId,
-        academicYearId: form.academicYearId || classes.find((c) => c._id === form.classId)?.academicYearId,
-        type: form.type,
-        maximumMarks: Number(form.totalMarks),
-        passMarks: Number(form.passingMarks),
-        startDate: form.examDate,
-        endDate: form.resultDate || form.examDate
-      }
-
-      if (editingExam) {
-        const payload = { ...base, subject: String(form.subject || '').trim() }
-        const { data } = await axios.patch(`${API_BASE_URL}/exams/${editingExam._id}`, payload)
-        setExams((list) => list.map((x) => (x._id === editingExam._id ? data : x)))
-        setSuccess('Exam updated.')
-        setIsModalOpen(false)
-      } else {
-        const subjects = String(form.subject || '')
-          .split(/[,،|/]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-        if (subjects.length === 0) {
-          setError('Enter at least one subject (e.g. English, or Eng, Maths, Urdu).')
-          return
-        }
-        if (!base.academicYearId) {
-          setError('Select academic year first.')
-          return
-        }
-        if (!base.classSectionId) {
-          setError('Select class & section first.')
-          return
-        }
-        const created = []
-        const skipped = []
-        const failed = []
-        for (const subject of subjects) {
-          try {
-            const { data } = await axios.post(`${API_BASE_URL}/exams`, { ...base, subject })
-            created.push(data)
-          } catch (err) {
-            const status = err.response?.status
-            const msg = err.response?.data?.error || err.message || 'failed'
-            if (status === 409 || /already exists/i.test(msg)) {
-              skipped.push(subject)
-            } else {
-              failed.push(`${subject}: ${msg}`)
-            }
-          }
-        }
-        // Refresh full list so skipped subjects (already in DB) are visible
-        await loadData()
-        if (created.length && !failed.length && !skipped.length) {
-          setSuccess(
-            subjects.length > 1
-              ? `Created ${created.length} subject sheets (${created.map((c) => c.subject).join(', ')}). Use Enter Marks on each row.`
-              : 'Exam saved.'
-          )
-          setIsModalOpen(false)
-        } else if (created.length || skipped.length) {
-          const parts = []
-          if (created.length) parts.push(`New: ${created.map((c) => c.subject).join(', ')}`)
-          if (skipped.length) {
-            parts.push(`Already on list (not duplicated): ${skipped.join(', ')} — open those rows and Enter Marks`)
-          }
-          if (failed.length) parts.push(`Failed: ${failed.join('; ')}`)
-          setSuccess(parts.join(' · '))
-          setError(failed.length ? failed.join('; ') : '')
-          setIsModalOpen(false)
-        } else {
-          setError(failed[0] || 'Unable to save exam.')
-        }
-      }
-    } catch (err) {
-      setError(err.response?.data?.error || 'Unable to save exam.')
-    }
-  }
-
-  const deleteExam = async (id) => {
-    if (!window.confirm('Delete this exam and its marks?')) return
-    try {
-      await axios.delete(`${API_BASE_URL}/exams/${id}`)
-      setExams((list) => list.filter((x) => x._id !== id))
-    } catch (err) {
-      setError(err.response?.data?.error || 'Unable to delete.')
-    }
-  }
-
-  const sameExamGroup = (a, b) => {
-    if (!a || !b) return false
-    if (String(a.name || '') !== String(b.name || '')) return false
-    const ca = String(a.classSectionId?._id || a.classSectionId || a.classId || '')
-    const cb = String(b.classSectionId?._id || b.classSectionId || b.classId || '')
-    if (ca && cb) return ca === cb
-    return String(a.className || '') === String(b.className || '')
-  }
-
-  const openMarks = async (exam) => {
-    setMarksExam(exam)
+    setSuccess('')
+    setActiveSet(set)
     setMarksLoading(true)
-    setError('')
     try {
-      const group = exams.filter((e) => sameExamGroup(e, exam))
-      const subjectExams = group.length ? group : [exam]
-      setMarksGroup(subjectExams)
+      // Prefer subjects already on the set; also re-filter from live exams list
+      const subjectExams = exams.filter((e) => sameExamGroup(e, set.exams[0])).sort((a, b) =>
+        String(a.subject || '').localeCompare(String(b.subject || ''))
+      )
+      const group = subjectExams.length ? subjectExams : set.exams
+      setMarksGroup(group)
+
       const sheets = await Promise.all(
-        subjectExams.map(async (ex) => {
+        group.map(async (ex) => {
           try {
             const { data } = await axios.get(`${API_BASE_URL}/exams/${ex._id}/marks`)
             return { exam: ex, rows: data.rows || [] }
@@ -200,6 +106,7 @@ export default function ExamsResults() {
           }
         })
       )
+
       const byStudent = new Map()
       for (const sheet of sheets) {
         for (const r of sheet.rows) {
@@ -216,18 +123,31 @@ export default function ExamsResults() {
             r.obtainedMarks === '' || r.obtainedMarks == null ? '' : r.obtainedMarks
         }
       }
-      setMarkRows([...byStudent.values()].sort((a, b) => String(a.rollNumber).localeCompare(String(b.rollNumber))))
+      setMarkRows(
+        [...byStudent.values()].sort((a, b) =>
+          String(a.rollNumber).localeCompare(String(b.rollNumber), undefined, { numeric: true })
+        )
+      )
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to load marks sheet.')
-      setMarksExam(null)
+      setActiveSet(null)
       setMarksGroup([])
+      setMarkRows([])
     } finally {
       setMarksLoading(false)
     }
   }
 
+  const backToSets = () => {
+    setActiveSet(null)
+    setMarksGroup([])
+    setMarkRows([])
+    setError('')
+    loadData()
+  }
+
   const saveMarks = async () => {
-    if (!marksExam || !marksGroup.length) return
+    if (!marksGroup.length) return
     setMarksSaving(true)
     setError('')
     try {
@@ -249,10 +169,16 @@ export default function ExamsResults() {
         setMarksSaving(false)
         return
       }
-      setSuccess(`Marks saved across ${marksGroup.length} subject(s).`)
-      setMarksExam(null)
-      setMarksGroup([])
-      loadData()
+      setSuccess(`Marks saved for ${marksGroup.length} subject(s). Result Card can load by roll number.`)
+      // stay on page so admin can continue; refresh values
+      await openSetMarks({
+        ...activeSet,
+        exams: marksGroup,
+        name: activeSet?.name,
+        className: activeSet?.className,
+        classId: activeSet?.classId,
+        subjects: marksGroup.map((e) => e.subject).filter(Boolean),
+      })
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to save marks.')
     } finally {
@@ -260,15 +186,142 @@ export default function ExamsResults() {
     }
   }
 
-  const formatDate = (d) => {
-    if (!d) return '—'
-    return new Date(d).toLocaleDateString('en-GB')
+  const deleteSet = async (set) => {
+    if (!window.confirm(`Delete exam set "${set.name}" (${set.className}) and all its subject rows + marks?`)) return
+    try {
+      await Promise.all(set.exams.map((ex) => axios.delete(`${API_BASE_URL}/exams/${ex._id}`)))
+      setExams((list) => list.filter((x) => !set.exams.some((e) => e._id === x._id)))
+      setSuccess(`Deleted "${set.name}" for ${set.className}.`)
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to delete exam set.')
+    }
   }
 
+  const setMark = (studentId, examId, value) => {
+    setMarkRows((rows) =>
+      rows.map((r) =>
+        String(r.studentId) === String(studentId)
+          ? { ...r, byExamId: { ...r.byExamId, [examId]: value } }
+          : r
+      )
+    )
+  }
+
+  // ——— Marks view (full page, with Back) ———
+  if (activeSet) {
+    return (
+      <PageLayout
+        title="Enter Marks"
+        subtitle={`${activeSet.name} · ${activeSet.className}`}
+        action={
+          <button
+            type="button"
+            onClick={backToSets}
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold border bg-white"
+            style={{ borderColor: '#e2e8f0', color: '#0f172a' }}
+          >
+            <ArrowLeft size={16} /> Back to Exams & Results
+          </button>
+        }
+      >
+        {error && (
+          <div className="mb-4 px-4 py-3 rounded-xl text-sm text-red-700 bg-red-50 border border-red-100">
+            {error}
+            <button type="button" className="ml-2 underline" onClick={() => setError('')}>Dismiss</button>
+          </div>
+        )}
+        {success && (
+          <div className="mb-4 px-4 py-3 rounded-xl text-sm text-emerald-700 bg-emerald-50 border border-emerald-100">
+            {success}
+            <button type="button" className="ml-2 underline" onClick={() => setSuccess('')}>Dismiss</button>
+          </div>
+        )}
+
+        <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: '#e2e8f0' }}>
+          <div className="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3" style={{ borderColor: '#f1f5f9' }}>
+            <div>
+              <div className="font-bold text-slate-900">{activeSet.name}</div>
+              <div className="text-sm text-slate-500 mt-0.5">
+                {activeSet.className}
+                {marksGroup.length ? ` · ${marksGroup.map((e) => e.subject).filter(Boolean).join(', ')}` : ''}
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={marksSaving || marksLoading || !markRows.length}
+              onClick={saveMarks}
+              className="px-5 py-2.5 rounded-xl text-sm font-bold text-white disabled:opacity-50"
+              style={{ background: '#0284c7' }}
+            >
+              {marksSaving ? 'Saving…' : 'Save all marks'}
+            </button>
+          </div>
+
+          {marksLoading ? (
+            <p className="p-10 text-center text-slate-400 text-sm">Loading students…</p>
+          ) : !marksGroup.length ? (
+            <p className="p-10 text-center text-slate-500 text-sm">
+              No subject rows for this set. Open Date Sheet, add each subject on its own row, then Save again.
+            </p>
+          ) : !markRows.length ? (
+            <p className="p-10 text-center text-slate-500 text-sm">
+              No students in this class. Add students under Students module (same class).
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-[640px]">
+                <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+                  <tr>
+                    <th className="px-4 py-3 sticky left-0 bg-slate-50 z-10">Student</th>
+                    <th className="px-4 py-3">Roll No</th>
+                    {marksGroup.map((ex) => (
+                      <th key={ex._id} className="px-4 py-3 text-center">
+                        {ex.subject || 'Subject'}
+                        <span className="block font-normal normal-case text-slate-400">/{ex.maximumMarks || 100}</span>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {markRows.map((row) => (
+                    <tr key={String(row.studentId)} className="border-t" style={{ borderColor: '#f1f5f9' }}>
+                      <td className="px-4 py-3 font-semibold text-slate-800 sticky left-0 bg-white">{row.name}</td>
+                      <td className="px-4 py-3 text-slate-600">{row.rollNumber || '—'}</td>
+                      {marksGroup.map((ex) => (
+                        <td key={ex._id} className="px-4 py-2 text-center">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            max={ex.maximumMarks || 100}
+                            value={row.byExamId?.[ex._id] ?? ''}
+                            onChange={(e) => setMark(row.studentId, ex._id, e.target.value)}
+                            className="w-20 mx-auto px-2 py-2 rounded-lg border text-center text-sm"
+                            style={{ borderColor: '#e2e8f0' }}
+                            placeholder="—"
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 text-xs text-slate-500">
+          Marks are saved per student and subject (no mixing). Result Card → enter roll → Load to see these subjects.
+        </p>
+      </PageLayout>
+    )
+  }
+
+  // ——— List of exam sets ———
   return (
     <PageLayout
       title="Exams & Results"
-      subtitle="Exams come from Date Sheet → Save. Open Enter Marks on each subject row (one subject = one row)."
+      subtitle="Date Sheet → Save creates an exam set here. Open a set to enter marks for all subjects."
       action={
         <a
           href="/date-sheet-generator"
@@ -295,48 +348,76 @@ export default function ExamsResults() {
       <div className="bg-white rounded-2xl border overflow-hidden" style={{ borderColor: '#e2e8f0' }}>
         {loading ? (
           <p className="p-8 text-center text-slate-400 text-sm">Loading…</p>
-        ) : exams.length === 0 ? (
-          <p className="p-8 text-center text-slate-500 text-sm">No exams yet. Create a date sheet → <strong>Save Date Sheet</strong> (syncs subject rows here), then <strong>Enter Marks</strong> per subject.</p>
+        ) : examSets.length === 0 ? (
+          <p className="p-8 text-center text-slate-500 text-sm">
+            No exam sets yet. Create a schedule in <strong>Date Sheet</strong>, add one row per subject, then <strong>Save Date Sheet</strong>.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-left text-xs text-slate-500 uppercase">
                 <tr>
-                  <th className="px-4 py-3">Exam Title</th>
+                  <th className="px-4 py-3">Exam set</th>
                   <th className="px-4 py-3">Class</th>
-                  <th className="px-4 py-3">Subject</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Pass</th>
-                  <th className="px-4 py-3">Exam Date</th>
-                  <th className="px-4 py-3">Result Date</th>
+                  <th className="px-4 py-3">Subjects</th>
+                  <th className="px-4 py-3">Dates</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {exams.map((exam) => (
-                  <tr key={exam._id} className="border-t hover:bg-slate-50/50" style={{ borderColor: '#f1f5f9' }}>
-                    <td className="px-4 py-3 font-semibold">{exam.name}</td>
-                    <td className="px-4 py-3">{exam.classSectionId?.name || '—'}</td>
-                    <td className="px-4 py-3">{exam.subject}</td>
-                    <td className="px-4 py-3">{exam.maximumMarks}</td>
-                    <td className="px-4 py-3">{exam.passMarks}</td>
-                    <td className="px-4 py-3">{formatDate(exam.startDate)}</td>
-                    <td className="px-4 py-3">{formatDate(exam.endDate)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-1">
-                        <button type="button" title="Enter marks" onClick={() => openMarks(exam)} className="p-2 rounded-lg hover:bg-sky-50 text-sky-600">
-                          <ClipboardList size={16} />
+                {examSets.map((set) => {
+                  const minD = set.startDates.length
+                    ? formatDate(set.startDates.reduce((a, b) => (new Date(a) < new Date(b) ? a : b)))
+                    : '—'
+                  const maxD = set.endDates.length
+                    ? formatDate(set.endDates.reduce((a, b) => (new Date(a) > new Date(b) ? a : b)))
+                    : '—'
+                  return (
+                    <tr key={set.key} className="border-t hover:bg-sky-50/40" style={{ borderColor: '#f1f5f9' }}>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => openSetMarks(set)}
+                          className="font-bold text-sky-700 hover:underline text-left"
+                        >
+                          {set.name}
                         </button>
-                        <button type="button" title="Edit" onClick={() => openModal(exam)} className="p-2 rounded-lg hover:bg-slate-100 text-slate-600">
-                          <Pencil size={16} />
-                        </button>
-                        <button type="button" title="Delete" onClick={() => deleteExam(exam._id)} className="p-2 rounded-lg hover:bg-red-50 text-red-600">
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                        <div className="text-[11px] text-slate-400 mt-0.5">{set.exams.length} subject row(s)</div>
+                      </td>
+                      <td className="px-4 py-3">{set.className}</td>
+                      <td className="px-4 py-3">
+                        {set.subjects.length ? (
+                          <span className="text-slate-700">{set.subjects.join(', ')}</span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {minD === maxD ? minD : `${minD} – ${maxD}`}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openSetMarks(set)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-white"
+                            style={{ background: '#0284c7' }}
+                          >
+                            <ClipboardList size={14} /> Enter Marks
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete entire set"
+                            onClick={() => deleteSet(set)}
+                            className="p-2 rounded-lg hover:bg-red-50 text-red-600"
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -344,150 +425,9 @@ export default function ExamsResults() {
       </div>
 
       <p className="mt-4 text-xs text-slate-500">
-        Tip: Create the exam schedule in <strong>Date Sheet</strong>, then Save — each subject becomes one row here. Use <strong>Enter Marks</strong> on that row for the whole class. Result Card loads marks by roll number.
+        One date sheet name + class = one exam set. Click the set (or Enter Marks) for a table: Student · Roll · each subject · Save.
+        Same subject twice on a date sheet still counts as <strong>one</strong> subject column (unique per exam name + class).
       </p>
-
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <form onSubmit={saveExam} className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold mb-4">{editingExam ? 'Edit Exam' : 'Add New Exam'}</h3>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Exam Title</label>
-                <input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Mid-Term Examination 2026" className="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Class & Section</label>
-                <select required value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200">
-                  <option value="">Select Class</option>
-                  {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Academic Year</label>
-                <select value={form.academicYearId} onChange={(e) => setForm({ ...form, academicYearId: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200">
-                  <option value="">Select year</option>
-                  {years.map((y) => <option key={y._id} value={y._id}>{y.name}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Exam Type</label>
-                <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200">
-                  <option>Term</option>
-                  <option>Mid-Term</option>
-                  <option>Final</option>
-                  <option>Test</option>
-                  <option>Other</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Subject (comma = multiple)</label>
-                <input required value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="e.g. Eng, Urdu, Maths" className="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
-                <p className="text-[11px] text-slate-400 mt-1">One subject or list with commas — each gets its own marks sheet.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Total Marks</label>
-                  <input type="number" value={form.totalMarks} onChange={(e) => setForm({ ...form, totalMarks: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Passing Marks</label>
-                  <input type="number" value={form.passingMarks} onChange={(e) => setForm({ ...form, passingMarks: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Exam Date</label>
-                  <input type="date" required value={form.examDate} onChange={(e) => setForm({ ...form, examDate: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase mb-1 text-slate-500">Result Date</label>
-                  <input type="date" value={form.resultDate} onChange={(e) => setForm({ ...form, resultDate: e.target.value })} className="w-full px-3 py-2.5 rounded-xl border border-slate-200" />
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-3 pt-4">
-              <button type="button" onClick={() => setIsModalOpen(false)} className="flex-1 py-2.5 rounded-xl border font-bold text-slate-600 border-slate-200">Cancel</button>
-              <button type="submit" className="flex-1 py-2.5 rounded-xl text-white font-bold bg-sky-600">Save Exam</button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {marksExam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,.5)' }}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold">Enter Marks</h3>
-            <p className="text-sm text-slate-500 mb-1">
-              <strong>{marksExam.name}</strong>
-              {marksExam.classSectionId?.name || marksExam.className
-                ? ` · ${marksExam.classSectionId?.name || marksExam.className}`
-                : ''}
-            </p>
-            <p className="text-xs text-slate-400 mb-4">
-              All subjects for this exam set. Enter obtained marks per student, then save.
-            </p>
-            {marksLoading ? (
-              <p className="text-sm text-slate-400 py-8 text-center">Loading students…</p>
-            ) : markRows.length === 0 ? (
-              <p className="text-sm text-slate-400 py-8 text-center">No students in this class.</p>
-            ) : (
-              <div className="overflow-x-auto border rounded-xl" style={{ borderColor: '#e2e8f0' }}>
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500 text-left">
-                    <tr>
-                      <th className="px-3 py-2">Roll</th>
-                      <th className="px-3 py-2">Student</th>
-                      {(marksGroup.length ? marksGroup : [marksExam]).map((ex) => (
-                        <th key={ex._id} className="px-3 py-2 whitespace-nowrap">
-                          {ex.subject || 'Subject'}
-                          <span className="block font-normal text-[10px] text-slate-400">/ {ex.maximumMarks || ex.totalMarks || 100}</span>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {markRows.map((row, idx) => (
-                      <tr key={row.studentId} className="border-t" style={{ borderColor: '#f1f5f9' }}>
-                        <td className="px-3 py-2 font-mono text-xs">{row.rollNumber}</td>
-                        <td className="px-3 py-2 font-medium whitespace-nowrap">{row.name}</td>
-                        {(marksGroup.length ? marksGroup : [marksExam]).map((ex) => (
-                          <td key={ex._id} className="px-2 py-2">
-                            <input
-                              type="number"
-                              min="0"
-                              max={ex.maximumMarks || ex.totalMarks || 100}
-                              value={row.byExamId?.[ex._id] ?? row.obtainedMarks ?? ''}
-                              onChange={(e) => {
-                                const v = e.target.value
-                                setMarkRows((list) =>
-                                  list.map((r, i) =>
-                                    i === idx
-                                      ? { ...r, byExamId: { ...(r.byExamId || {}), [ex._id]: v } }
-                                      : r
-                                  )
-                                )
-                              }}
-                              className="w-20 px-2 py-1.5 rounded-lg border border-slate-200"
-                              placeholder="—"
-                            />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <div className="flex gap-3 mt-5">
-              <button type="button" onClick={() => { setMarksExam(null); setMarksGroup([]) }} className="flex-1 py-2.5 rounded-xl border font-bold text-slate-600">Cancel</button>
-              <button type="button" disabled={marksSaving || markRows.length === 0} onClick={saveMarks} className="flex-1 py-2.5 rounded-xl text-white font-bold bg-sky-600 disabled:opacity-50">
-                {marksSaving ? 'Saving…' : 'Save all subject marks'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </PageLayout>
   )
 }
