@@ -29,6 +29,7 @@ export default function ExamsResults() {
   const [form, setForm] = useState(blankForm)
 
   const [marksExam, setMarksExam] = useState(null)
+  const [marksGroup, setMarksGroup] = useState([])
   const [markRows, setMarkRows] = useState([])
   const [marksLoading, setMarksLoading] = useState(false)
   const [marksSaving, setMarksSaving] = useState(false)
@@ -172,42 +173,85 @@ export default function ExamsResults() {
     }
   }
 
+  const sameExamGroup = (a, b) => {
+    if (!a || !b) return false
+    if (String(a.name || '') !== String(b.name || '')) return false
+    const ca = String(a.classSectionId?._id || a.classSectionId || a.classId || '')
+    const cb = String(b.classSectionId?._id || b.classSectionId || b.classId || '')
+    if (ca && cb) return ca === cb
+    return String(a.className || '') === String(b.className || '')
+  }
+
   const openMarks = async (exam) => {
     setMarksExam(exam)
     setMarksLoading(true)
     setError('')
     try {
-      const { data } = await axios.get(`${API_BASE_URL}/exams/${exam._id}/marks`)
-      setMarkRows(
-        (data.rows || []).map((r) => ({
-          ...r,
-          obtainedMarks: r.obtainedMarks === '' || r.obtainedMarks == null ? '' : r.obtainedMarks
-        }))
+      const group = exams.filter((e) => sameExamGroup(e, exam))
+      const subjectExams = group.length ? group : [exam]
+      setMarksGroup(subjectExams)
+      const sheets = await Promise.all(
+        subjectExams.map(async (ex) => {
+          try {
+            const { data } = await axios.get(`${API_BASE_URL}/exams/${ex._id}/marks`)
+            return { exam: ex, rows: data.rows || [] }
+          } catch {
+            return { exam: ex, rows: [] }
+          }
+        })
       )
+      const byStudent = new Map()
+      for (const sheet of sheets) {
+        for (const r of sheet.rows) {
+          const sid = String(r.studentId)
+          if (!byStudent.has(sid)) {
+            byStudent.set(sid, {
+              studentId: r.studentId,
+              name: r.name || r.studentName || '—',
+              rollNumber: r.rollNumber || r.roll || '',
+              byExamId: {},
+            })
+          }
+          byStudent.get(sid).byExamId[sheet.exam._id] =
+            r.obtainedMarks === '' || r.obtainedMarks == null ? '' : r.obtainedMarks
+        }
+      }
+      setMarkRows([...byStudent.values()].sort((a, b) => String(a.rollNumber).localeCompare(String(b.rollNumber))))
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to load marks sheet.')
       setMarksExam(null)
+      setMarksGroup([])
     } finally {
       setMarksLoading(false)
     }
   }
 
   const saveMarks = async () => {
-    if (!marksExam) return
+    if (!marksExam || !marksGroup.length) return
     setMarksSaving(true)
     setError('')
     try {
-      const marks = markRows
-        .filter((r) => r.obtainedMarks !== '' && r.obtainedMarks != null)
-        .map((r) => ({ studentId: r.studentId, obtainedMarks: Number(r.obtainedMarks) }))
-      if (marks.length === 0) {
-        setError('Enter at least one student mark.')
+      let totalSaved = 0
+      for (const ex of marksGroup) {
+        const marks = markRows
+          .map((r) => {
+            const v = r.byExamId?.[ex._id]
+            if (v === '' || v == null) return null
+            return { studentId: r.studentId, obtainedMarks: Number(v) }
+          })
+          .filter(Boolean)
+        if (!marks.length) continue
+        await axios.post(`${API_BASE_URL}/exams/${ex._id}/marks`, { marks })
+        totalSaved += marks.length
+      }
+      if (totalSaved === 0) {
+        setError('Enter at least one mark before saving.')
         setMarksSaving(false)
         return
       }
-      await axios.post(`${API_BASE_URL}/exams/${marksExam._id}/marks`, { marks })
-      setSuccess(`Marks saved for ${marksExam.subject} (${marks.length} students).`)
+      setSuccess(`Marks saved across ${marksGroup.length} subject(s).`)
       setMarksExam(null)
+      setMarksGroup([])
       loadData()
     } catch (err) {
       setError(err.response?.data?.error || 'Unable to save marks.')
@@ -371,16 +415,22 @@ export default function ExamsResults() {
       )}
 
       {marksExam && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-          <div className="bg-white rounded-2xl w-full max-w-2xl p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,23,42,.5)' }}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold">Enter Marks</h3>
-            <p className="text-sm text-slate-500 mb-4">
-              {marksExam.name} · <strong>{marksExam.subject}</strong> · Max {marksExam.maximumMarks}
+            <p className="text-sm text-slate-500 mb-1">
+              <strong>{marksExam.name}</strong>
+              {marksExam.classSectionId?.name || marksExam.className
+                ? ` · ${marksExam.classSectionId?.name || marksExam.className}`
+                : ''}
+            </p>
+            <p className="text-xs text-slate-400 mb-4">
+              All subjects for this exam set. Enter obtained marks per student, then save.
             </p>
             {marksLoading ? (
               <p className="text-sm text-slate-400 py-8 text-center">Loading students…</p>
             ) : markRows.length === 0 ? (
-              <p className="text-sm text-amber-700 bg-amber-50 p-4 rounded-xl">No students found in this class. Add students to this class first.</p>
+              <p className="text-sm text-slate-400 py-8 text-center">No students in this class.</p>
             ) : (
               <div className="overflow-x-auto border rounded-xl" style={{ borderColor: '#e2e8f0' }}>
                 <table className="w-full text-sm">
@@ -388,31 +438,41 @@ export default function ExamsResults() {
                     <tr>
                       <th className="px-3 py-2">Roll</th>
                       <th className="px-3 py-2">Student</th>
-                      <th className="px-3 py-2">Obtained</th>
-                      <th className="px-3 py-2">Grade</th>
+                      {(marksGroup.length ? marksGroup : [marksExam]).map((ex) => (
+                        <th key={ex._id} className="px-3 py-2 whitespace-nowrap">
+                          {ex.subject || 'Subject'}
+                          <span className="block font-normal text-[10px] text-slate-400">/ {ex.maximumMarks || ex.totalMarks || 100}</span>
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
                     {markRows.map((row, idx) => (
                       <tr key={row.studentId} className="border-t" style={{ borderColor: '#f1f5f9' }}>
                         <td className="px-3 py-2 font-mono text-xs">{row.rollNumber}</td>
-                        <td className="px-3 py-2 font-medium">{row.name}</td>
-                        <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            min="0"
-                            max={marksExam.maximumMarks}
-                            value={row.obtainedMarks}
-                            onChange={(e) => {
-                              const v = e.target.value
-                              setMarkRows((list) => list.map((r, i) => (i === idx ? { ...r, obtainedMarks: v } : r)))
-                            }}
-                            className="w-24 px-2 py-1.5 rounded-lg border border-slate-200"
-                            placeholder="0"
-                          />
-                          <span className="text-xs text-slate-400 ml-1">/ {marksExam.maximumMarks}</span>
-                        </td>
-                        <td className="px-3 py-2 text-xs text-slate-500">{row.grade || '—'}</td>
+                        <td className="px-3 py-2 font-medium whitespace-nowrap">{row.name}</td>
+                        {(marksGroup.length ? marksGroup : [marksExam]).map((ex) => (
+                          <td key={ex._id} className="px-2 py-2">
+                            <input
+                              type="number"
+                              min="0"
+                              max={ex.maximumMarks || ex.totalMarks || 100}
+                              value={row.byExamId?.[ex._id] ?? row.obtainedMarks ?? ''}
+                              onChange={(e) => {
+                                const v = e.target.value
+                                setMarkRows((list) =>
+                                  list.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, byExamId: { ...(r.byExamId || {}), [ex._id]: v } }
+                                      : r
+                                  )
+                                )
+                              }}
+                              className="w-20 px-2 py-1.5 rounded-lg border border-slate-200"
+                              placeholder="—"
+                            />
+                          </td>
+                        ))}
                       </tr>
                     ))}
                   </tbody>
@@ -420,9 +480,9 @@ export default function ExamsResults() {
               </div>
             )}
             <div className="flex gap-3 mt-5">
-              <button type="button" onClick={() => setMarksExam(null)} className="flex-1 py-2.5 rounded-xl border font-bold text-slate-600">Cancel</button>
+              <button type="button" onClick={() => { setMarksExam(null); setMarksGroup([]) }} className="flex-1 py-2.5 rounded-xl border font-bold text-slate-600">Cancel</button>
               <button type="button" disabled={marksSaving || markRows.length === 0} onClick={saveMarks} className="flex-1 py-2.5 rounded-xl text-white font-bold bg-sky-600 disabled:opacity-50">
-                {marksSaving ? 'Saving…' : 'Save Marks'}
+                {marksSaving ? 'Saving…' : 'Save all subject marks'}
               </button>
             </div>
           </div>

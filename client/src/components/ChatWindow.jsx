@@ -47,6 +47,8 @@ export default function ChatWindow({
   capabilities = {},
   chatCaps,
   initialText = '',
+  onDeleteMessage,
+  onEditMessage,
 }) {
   const [text, setText] = useState('')
   const [pendingImage, setPendingImage] = useState(null)
@@ -55,6 +57,10 @@ export default function ChatWindow({
   const [showEmoji, setShowEmoji] = useState(false)
   const [lightbox, setLightbox] = useState(null)
   const [replyTo, setReplyTo] = useState(null)
+  const [msgMenu, setMsgMenu] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [editText, setEditText] = useState('')
+  const longPressTimer = useRef(null)
   const bottomRef = useRef(null)
   const fileRef = useRef(null)
   const mediaRecorderRef = useRef(null)
@@ -95,10 +101,21 @@ export default function ChatWindow({
     setShowEmoji(false)
   }
 
-  const handleSend = (e) => {
+  const handleSend = async (e) => {
     e?.preventDefault?.()
     const trimmed = text.trim()
     if (!trimmed && !pendingImage) return
+    // Edit existing message
+    if (editingId && onEditMessage) {
+      try {
+        await onEditMessage(editingId, trimmed)
+      } catch (_) {}
+      setEditingId(null)
+      setEditText('')
+      setText('')
+      setShowEmoji(false)
+      return
+    }
     const payload = {
       text: trimmed,
       mediaType: pendingImage ? 'image' : 'none',
@@ -194,10 +211,23 @@ export default function ChatWindow({
           const mine = stype === role
           const colors = bubbleColors[stype] || (mine ? (bubbleColors[role] || bubbleColors.parent) : bubbleColors.admin)
           const quote = m.replyTo && (m.replyTo.text || m.replyTo.mediaType !== 'none') ? m.replyTo : null
+          const openMenu = (e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            const x = e.clientX ?? e.touches?.[0]?.clientX ?? 80
+            const y = e.clientY ?? e.touches?.[0]?.clientY ?? 120
+            setMsgMenu({ id: m._id, mine, x, y, text: m.text || '' })
+          }
           return (
             <div
               key={m._id || `${m.createdAt}-${m.text}`}
               className={`w-full flex ${mine ? 'justify-end' : 'justify-start'} mb-1 group`}
+              onContextMenu={openMenu}
+              onTouchStart={(e) => {
+                longPressTimer.current = setTimeout(() => openMenu(e), 480)
+              }}
+              onTouchEnd={() => clearTimeout(longPressTimer.current)}
+              onTouchMove={() => clearTimeout(longPressTimer.current)}
             >
               <div className="relative max-w-[78%] min-w-[48px]">
                 <div
@@ -279,6 +309,12 @@ export default function ChatWindow({
         </div>
       )}
 
+      {editingId && (
+        <div className="px-3 py-1.5 bg-amber-50 border-t text-xs text-amber-800 flex justify-between items-center">
+          <span>Editing message</span>
+          <button type="button" className="font-bold underline" onClick={() => { setEditingId(null); setEditText(''); setText('') }}>Cancel</button>
+        </div>
+      )}
       <form onSubmit={handleSend} className="flex items-end gap-1 p-2 bg-white border-t">
         <button type="button" onClick={() => setShowEmoji((v) => !v)} className="p-2 text-slate-500 hover:text-sky-600" title="Emoji">
           <Smile size={20} />
@@ -295,7 +331,7 @@ export default function ChatWindow({
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={Math.min(8, Math.max(3, (text.match(/\n/g) || []).length + 2))}
-          placeholder="Type a message…"
+          placeholder={editingId ? "Edit message… (Enter to save)" : "Type a message…"}
           className="flex-1 resize-y px-3 py-2 rounded-2xl border text-sm outline-none focus:border-sky-400"
           style={{ borderColor: '#e2e8f0', minHeight: 72, maxHeight: 220 }}
           onKeyDown={(e) => {
@@ -320,6 +356,65 @@ export default function ChatWindow({
           <Send size={18} />
         </button>
       </form>
+
+      
+      {msgMenu && (
+        <div className="fixed inset-0 z-[90]" onClick={() => setMsgMenu(null)}>
+          <div
+            className="absolute bg-white rounded-xl shadow-xl border py-1 min-w-[200px] text-sm"
+            style={{
+              borderColor: '#e2e8f0',
+              left: Math.min(msgMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 400) - 220),
+              top: Math.min(msgMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 600) - 200),
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {msgMenu.mine && (
+              <button
+                type="button"
+                className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-800 font-semibold"
+                onClick={() => {
+                  setEditingId(msgMenu.id)
+                  setEditText(msgMenu.text || '')
+                  setText(msgMenu.text || '')
+                  setMsgMenu(null)
+                }}
+              >
+                Edit message
+              </button>
+            )}
+            <button
+              type="button"
+              className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-rose-600 font-semibold"
+              onClick={async () => {
+                if (onDeleteMessage && msgMenu.id) {
+                  try { await onDeleteMessage(msgMenu.id, 'everyone') } catch (_) {
+                    try { await onDeleteMessage(msgMenu.id, 'me') } catch (__) {}
+                  }
+                }
+                setMsgMenu(null)
+              }}
+            >
+              Delete for everyone
+            </button>
+            <button
+              type="button"
+              className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-semibold"
+              onClick={async () => {
+                if (onDeleteMessage && msgMenu.id) {
+                  try { await onDeleteMessage(msgMenu.id, 'me') } catch (_) {}
+                }
+                setMsgMenu(null)
+              }}
+            >
+              Delete for me
+            </button>
+            <button type="button" className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-500" onClick={() => setMsgMenu(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {lightbox && (
         <div className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>

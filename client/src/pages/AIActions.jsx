@@ -494,32 +494,146 @@ export default function AIActions() {
   }
 
   /** Send one pending action to SE chat using parentId first, then phone/studentId */
+  const markActionSent = async (action, contact = {}) => {
+    const participantId = contact.participantId || contact._id || action.parentId || null
+    try {
+      await axios.post(
+        `${API_BASE_URL}/ai/actions/${action._id}/approve`,
+        { participantId, parentId: participantId },
+        { headers: h() }
+      )
+      return true
+    } catch (_) {
+      try {
+        await axios.patch(
+          `${API_BASE_URL}/ai/actions/${action._id}`,
+          {
+            status: 'sent',
+            parentId: participantId,
+            parentName: contact.name || action.parentName || '',
+            parentPhone: contact.phone || action.parentPhone || '',
+          },
+          { headers: h() }
+        )
+        return true
+      } catch {
+        return false
+      }
+    }
+  }
+
   const deliverActionToSe = async (action) => {
     if (!action) throw new Error('Draft not found')
     const text = String(action.body || '').trim()
     if (!text) throw new Error('Draft has no message text')
+    const schoolId = localStorage.getItem('schoolId')
+    const meta = action.meta || {}
 
-    // 1) Already linked parent on the draft card
+    if (action.type === 'date_sheet' && (meta.fanOut || !action.parentId)) {
+      const audience = meta.audience || 'parents'
+      const classNames = Array.isArray(meta.classNames)
+        ? meta.classNames
+        : String(meta.classScope || action.grade || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+      let sent = 0
+      let failed = 0
+      const seen = new Set()
+
+      if (audience === 'parents' || audience === 'both') {
+        const [contacts, students] = await Promise.all([fetchParentContacts(), fetchStudents(schoolId)])
+        const targets = students.filter((s) => {
+          if (!classNames.length) return true
+          const cname = String(s.classSectionId?.name || s.className || '').toLowerCase()
+          return classNames.some((cn) => {
+            const n = String(cn).toLowerCase()
+            return cname === n || cname.includes(n.split(' ')[0]) || n.includes(cname.split(' ')[0])
+          })
+        })
+        for (const st of targets) {
+          const phones = phonesFromStudent(st)
+          const contact = matchParentContact(contacts, { studentId: st._id, phones })
+          if (!contact) {
+            failed += 1
+            continue
+          }
+          const pid = String(contact.participantId || contact._id || '')
+          if (pid && seen.has(pid)) continue
+          if (pid) seen.add(pid)
+          try {
+            await sendToParentContact(contact, text)
+            sent += 1
+          } catch {
+            failed += 1
+          }
+        }
+      }
+
+      if (audience === 'teachers' || audience === 'both') {
+        try {
+          const { data: tContacts } = await axios.get(`${API_BASE_URL}/community/contacts`, {
+            params: { type: 'teacher' },
+          })
+          const tList = Array.isArray(tContacts) ? tContacts : tContacts?.contacts || []
+          const roster =
+            tList.length > 0
+              ? tList
+              : (teachers || []).map((tt) => ({
+                  participantType: 'teacher',
+                  participantId: tt._id,
+                  name: tt.name,
+                }))
+          for (const contact of roster) {
+            const pid = String(contact.participantId || contact._id || '')
+            if (!pid || seen.has(`t:${pid}`)) continue
+            seen.add(`t:${pid}`)
+            try {
+              await sendToParentContact(
+                { ...contact, participantType: 'teacher', participantId: pid },
+                text
+              )
+              sent += 1
+            } catch {
+              failed += 1
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (sent === 0) {
+        throw new Error(
+          `No recipients reached (${failed} skipped). Link parents on SE with student phone + roll for class: ${classNames.join(', ') || '—'}.`
+        )
+      }
+      await markActionSent(action, {})
+      setMsg(`Date sheet sent to ${sent} chat(s). Failed/skipped: ${failed}.`)
+      return { ok: true, how: 'date_sheet_fanout', sent, failed }
+    }
+
     if (action.parentId) {
       await sendToParentContact(
         {
           participantId: action.parentId,
-          participantType: action.type === 'teacher_message' || action.meta?.audience === 'teacher' ? 'teacher' : 'parent',
+          participantType:
+            action.type === 'teacher_message' || meta.audience === 'teacher' ? 'teacher' : 'parent',
           name: action.parentName,
           phone: action.parentPhone,
         },
         text
       )
-      await markActionSent(action, { participantId: action.parentId, name: action.parentName, phone: action.parentPhone })
+      await markActionSent(action, {
+        participantId: action.parentId,
+        name: action.parentName,
+        phone: action.parentPhone,
+      })
       return { ok: true, how: 'parentId' }
     }
 
-    // 2) Phone / studentId resolve
-    const schoolId = localStorage.getItem('schoolId')
     const bodyText = text
     const rollMatch = bodyText.match(/Roll\s*(\d+)/i) || bodyText.match(/\(Roll\s*(\d+)\)/i)
     const roll = String(
-      action.rollNumber || action.studentRoll || action.meta?.rollNo || (rollMatch && rollMatch[1]) || ''
+      action.rollNumber || action.studentRoll || meta.rollNo || (rollMatch && rollMatch[1]) || ''
     ).trim()
     const result = await resolveAndSendToParent({
       schoolId,

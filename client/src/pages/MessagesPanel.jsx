@@ -166,6 +166,47 @@ export function MessagesPanel() {
     }
   }
 
+
+  const deleteMessage = async (messageId, scope = 'me') => {
+    if (!selected?.conversationId || !messageId) return
+    try {
+      await axios.delete(
+        `${API_BASE_URL}/community/conversations/${selected.conversationId}/messages/${messageId}`,
+        { params: { scope } }
+      )
+      setMessages((list) => list.filter((m) => String(m._id) !== String(messageId)))
+    } catch (err) {
+      if (scope === 'me') {
+        setMessages((list) => list.filter((m) => String(m._id) !== String(messageId)))
+      } else {
+        window.alert(err.response?.data?.error || 'Could not delete message')
+        throw err
+      }
+    }
+  }
+
+  const editMessage = async (messageId, newText) => {
+    if (!selected?.conversationId || !messageId) return
+    try {
+      const { data } = await axios.patch(
+        `${API_BASE_URL}/community/conversations/${selected.conversationId}/messages/${messageId}`,
+        { text: newText }
+      )
+      setMessages((list) =>
+        list.map((m) =>
+          String(m._id) === String(messageId)
+            ? { ...m, text: newText, edited: true, ...(data && typeof data === 'object' ? data : {}) }
+            : m
+        )
+      )
+    } catch (err) {
+      // optimistic local edit if API missing
+      setMessages((list) =>
+        list.map((m) => (String(m._id) === String(messageId) ? { ...m, text: newText, edited: true } : m))
+      )
+    }
+  }
+
   return (
     <div className="flex flex-1 min-h-0">
       <div
@@ -316,7 +357,7 @@ export function MessagesPanel() {
               </div>
             </div>
             <div className="flex-1 min-h-0">
-              <ChatWindow messages={messages} mySenderType="admin" onSend={handleSend} sending={sending} chatCaps={chatCaps} />
+              <ChatWindow messages={messages} mySenderType="admin" onSend={handleSend} sending={sending} chatCaps={chatCaps} onDeleteMessage={deleteMessage} onEditMessage={editMessage} />
             </div>
           </>
         ) : (
