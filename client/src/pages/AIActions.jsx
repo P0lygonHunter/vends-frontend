@@ -122,11 +122,12 @@ export default function AIActions() {
   }
 
   const deleteDateSheet = (id) => {
-    if (!window.confirm('Delete this saved date sheet?')) return
+    // Do NOT delete from Date Sheet Generator storage (se_datesheet_named).
+    // Only hide from this session list. Permanent delete: Date Sheet Generator → Load → manage there.
+    if (!window.confirm('Remove this sheet from the AI Actions list only? (Date Sheet Generator copy is kept.)')) return
     const next = dateSheetsList.filter((x) => String(x.id) !== String(id))
-    localStorage.setItem('se_datesheet_named', JSON.stringify(next))
     setDateSheetsList(next)
-    setDsMsg('Date sheet deleted.')
+    setDsMsg('Removed from this list only. Generator saved sheets are unchanged.')
     if (String(dsPreviewId) === String(id)) setDsPreviewId(null)
   }
 
@@ -859,68 +860,6 @@ export default function AIActions() {
             <button type="button" disabled={busy || !teacherDraftId} onClick={draftTeacher} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Draft for teacher</button>
           </div>
           <p className="text-xs mt-2 text-slate-500">Pending → Approve &amp; send → that teacher&apos;s SE Community chat.</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <h2 className="font-bold text-sm">Date Sheets → send (SE)</h2>
-            <button type="button" onClick={refreshDateSheets} className="text-xs font-semibold px-3 py-1.5 rounded-lg border" style={{ borderColor: '#e2e8f0' }}>Refresh list</button>
-          </div>
-          <p className="text-xs text-slate-500 mb-3">
-            Saved sheets from Date Sheet Generator. Queue drafts for parents/teachers (match by phone + student ID), then Approve & send below.
-          </p>
-          <div className="flex flex-wrap gap-2 items-center mb-3">
-            <select value={dsAudience} onChange={(e) => setDsAudience(e.target.value)} className="text-sm px-2 py-2 rounded-xl border" style={{ borderColor: '#e2e8f0' }}>
-              <option value="parents">Send to parents</option>
-              <option value="teachers">Send to teachers</option>
-              <option value="both">Parents + teachers</option>
-            </select>
-            <select value={dsClassFilter} onChange={(e) => setDsClassFilter(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[160px]" style={{ borderColor: '#e2e8f0' }}>
-              <option value="all">All classes</option>
-              {classes.map((c) => (
-                <option key={c._id} value={c._id}>{c.name || 'Class'}</option>
-              ))}
-            </select>
-          </div>
-          {dsMsg && <p className="text-xs mb-2 font-semibold text-emerald-700">{dsMsg}</p>}
-          {!dateSheetsList.length ? (
-            <p className="text-sm text-slate-400 py-4 text-center">No saved date sheets yet. Open Date Sheet Generator, add entries, and click Save Date Sheet.</p>
-          ) : (
-            <ul className="space-y-2">
-              {dateSheetsList.map((sheet) => {
-                const rows = (sheet.rows || []).filter((r) => String(r.subject || '').trim())
-                const classSet = [...new Set(rows.map((r) => String(r.className || '').trim()).filter(Boolean))]
-                const open = String(dsPreviewId) === String(sheet.id)
-                return (
-                  <li key={sheet.id} className="rounded-xl border p-3" style={{ borderColor: '#e2e8f0' }}>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-sm text-slate-800">{sheet.name}</div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          {sheet.meta?.examSeries || '—'} · {classSet.length ? classSet.join(', ') : 'No class'} · {rows.length} subject(s)
-                          {sheet.savedAt ? ` · ${new Date(sheet.savedAt).toLocaleString()}` : ''}
-                        </div>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        <button type="button" onClick={() => setDsPreviewId(open ? null : sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold border" style={{ borderColor: '#e2e8f0' }}>
-                          {open ? 'Hide' : 'Preview'}
-                        </button>
-                        <button type="button" disabled={dsBusyId === sheet.id} onClick={() => sendDateSheet(sheet)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-70" style={{ background: '#0284c7' }}>
-                          {dsBusyId === sheet.id ? 'Queuing…' : 'Queue'}
-                        </button>
-                        <button type="button" onClick={() => deleteDateSheet(sheet.id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-rose-600 border border-rose-200">
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                    {open && (
-                      <pre className="mt-2 text-xs whitespace-pre-wrap rounded-lg p-3 bg-slate-50 text-slate-700 max-h-48 overflow-auto">{buildDateSheetText(sheet).text}</pre>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
         </div>
 
         {msg && <div className="mb-4 px-4 py-3 rounded-xl text-sm" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{msg}</div>}

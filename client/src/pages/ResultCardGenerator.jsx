@@ -137,6 +137,7 @@ export default function ResultCardGenerator() {
     const all = listSavedResults().filter((r) => r.name !== entry.name);
     all.unshift(entry);
     localStorage.setItem(RESULT_KEY, JSON.stringify(all.slice(0, 20)));
+    alert('Result saved on this device (Load Saved). Not deleted automatically. Queue to AI Actions to send to SE parent if linked.');
     alert('Result saved: ' + entry.name);
   };
   const loadNamedResult = () => {
