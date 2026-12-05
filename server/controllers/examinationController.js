@@ -380,19 +380,77 @@ exports.getStudentAcademicReport = async (req, res) => {
     const markDocs = await StudentMark.find({ schoolId, studentId: student._id })
       .populate('examinationId', 'name type subject maximumMarks passMarks startDate classSectionId');
 
-    const subjects = markDocs.map((m) => {
-      const exam = m.examinationId || {};
+    const marksByExamId = new Map();
+    for (const m of markDocs) {
+      const eid = String(m.examinationId?._id || m.examinationId || '');
+      if (eid) marksByExamId.set(eid, m);
+    }
+
+    // Include every examination for this student's class (even if marks not entered yet)
+    const classId = student.classSectionId?._id || student.classSectionId;
+    let classExams = [];
+    if (classId) {
+      classExams = await Examination.find({
+        schoolId,
+        classSectionId: classId,
+      }).sort({ startDate: 1, subject: 1 });
+    }
+
+    // Prefer a single exam series when query.examName provided, else latest series by most recent startDate name group
+    const examNameFilter = String(req.query.examName || req.query.examSeries || '').trim();
+    let seriesNames = [...new Set(classExams.map((e) => e.name).filter(Boolean))];
+    if (examNameFilter) {
+      seriesNames = seriesNames.filter((n) => n.toLowerCase() === examNameFilter.toLowerCase());
+      if (!seriesNames.length) seriesNames = [examNameFilter];
+    } else if (seriesNames.length > 1) {
+      // Pick series that has the most recent exam startDate
+      let best = seriesNames[0];
+      let bestDate = 0;
+      for (const n of seriesNames) {
+        const maxD = Math.max(
+          0,
+          ...classExams.filter((e) => e.name === n).map((e) => new Date(e.startDate || 0).getTime())
+        );
+        if (maxD >= bestDate) {
+          bestDate = maxD;
+          best = n;
+        }
+      }
+      seriesNames = [best];
+    }
+
+    const examsForReport = classExams.filter((e) => !seriesNames.length || seriesNames.includes(e.name));
+
+    let subjects = examsForReport.map((exam) => {
+      const m = marksByExamId.get(String(exam._id));
       return {
-        examinationId: exam._id || m.examinationId,
+        examinationId: exam._id,
         examName: exam.name || '',
         examType: exam.type || '',
-        subject: m.subjectName || exam.subject || '',
-        maximumMarks: m.maximumMarks || exam.maximumMarks || 0,
-        obtainedMarks: m.obtainedMarks,
-        percentage: m.percentage,
-        grade: m.grade
+        subject: exam.subject || (m && m.subjectName) || '',
+        maximumMarks: (m && m.maximumMarks) || exam.maximumMarks || 0,
+        obtainedMarks: m ? m.obtainedMarks : null,
+        percentage: m ? m.percentage : null,
+        grade: m ? m.grade : null,
       };
     });
+
+    // Fallback: if no class exams, keep mark-only rows (legacy)
+    if (!subjects.length && markDocs.length) {
+      subjects = markDocs.map((m) => {
+        const exam = m.examinationId || {};
+        return {
+          examinationId: exam._id || m.examinationId,
+          examName: exam.name || '',
+          examType: exam.type || '',
+          subject: m.subjectName || exam.subject || '',
+          maximumMarks: m.maximumMarks || exam.maximumMarks || 0,
+          obtainedMarks: m.obtainedMarks,
+          percentage: m.percentage,
+          grade: m.grade
+        };
+      });
+    }
 
     const totalMax = subjects.reduce((s, x) => s + Number(x.maximumMarks || 0), 0);
     const totalObtained = subjects.reduce((s, x) => s + Number(x.obtainedMarks || 0), 0);

@@ -94,7 +94,7 @@ export default function ResultCardGenerator() {
         examTitle: data.subjects?.[0]?.examName ? `${data.subjects[0].examName} Result Card` : m.examTitle
       }));
       if (data.subjects?.length) {
-        setSubjects(data.subjects.map((s) => ({ name: s.subject || 'Subject', total: Number(s.maximumMarks) || 100, obtained: Number(s.obtainedMarks) || 0 })));
+        setSubjects(data.subjects.map((s) => ({ name: s.subject || 'Subject', total: Number(s.maximumMarks) || 100, obtained: s.obtainedMarks == null || s.obtainedMarks === '' ? 0 : Number(s.obtainedMarks) })));
         setLoadMsg(`Loaded ${data.subjects.length} subjects · Attendance ${data.attendance?.rate ?? 'n/a'}%`);
       } else {
         setSubjects([]);
@@ -131,14 +131,30 @@ export default function ResultCardGenerator() {
   const listSavedResults = () => { try { return JSON.parse(localStorage.getItem(RESULT_KEY) || '[]'); } catch { return []; } };
   const saveNamedResult = () => {
     if (readOnly) { alert('Plan ended — saving new result cards is locked. Load a saved card and print only.'); return; }
-    const name = window.prompt('Save result card as (name):');
-    if (!name || !name.trim()) return;
-    const entry = { id: Date.now(), name: name.trim(), savedAt: new Date().toISOString(), payload: { meta, subjects, activeTemplate } };
-    const all = listSavedResults().filter((r) => r.name !== entry.name);
+    const roll = String(meta.rollNo || loadRoll || '').trim();
+    if (!roll) {
+      alert('Enter roll number (and Load student) before saving.');
+      return;
+    }
+    // One saved card per roll — overwrite same roll (no extra name prompt)
+    const keyName = `Roll ${roll}`;
+    const entry = {
+      id: Date.now(),
+      name: keyName,
+      rollNo: roll,
+      savedAt: new Date().toISOString(),
+      payload: { meta, subjects, activeTemplate },
+    };
+    const all = listSavedResults().filter((r) => {
+      const rRoll = String(r.rollNo || r.payload?.meta?.rollNo || '').trim();
+      const rName = String(r.name || '').trim();
+      if (rRoll && rRoll === roll) return false;
+      if (rName === keyName) return false;
+      return true;
+    });
     all.unshift(entry);
-    localStorage.setItem(RESULT_KEY, JSON.stringify(all.slice(0, 20)));
-    alert('Result saved on this device (Load Saved). Not deleted automatically. Queue to AI Actions to send to SE parent if linked.');
-    alert('Result saved: ' + entry.name);
+    localStorage.setItem(RESULT_KEY, JSON.stringify(all.slice(0, 40)));
+    alert(`Result saved for Roll ${roll} (overwrites previous card for this roll). Use Load Saved or Queue to AI Actions.`);
   };
   const loadNamedResult = () => {
     const all = listSavedResults();
@@ -304,8 +320,8 @@ const sendResultToParent = async () => {
               {subjects.map((sub, idx) => (
                 <div key={idx} style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 30px', gap: '6px', marginBottom: '8px', alignItems: 'center' }}>
                   <input type="text" value={sub.name} onChange={(e) => handleSubjectChange(idx, 'name', e.target.value)} className="vends-input" placeholder="Subject" />
-                  <input type="number" value={sub.total} onChange={(e) => handleSubjectChange(idx, 'total', e.target.value)} className="vends-input" placeholder="Total" />
-                  <input type="number" value={sub.obtained} onChange={(e) => handleSubjectChange(idx, 'obtained', e.target.value)} className="vends-input" placeholder="Obt" />
+                  <input type="number" inputMode="numeric" value={sub.total} onChange={(e) => handleSubjectChange(idx, 'total', e.target.value)} className="vends-input" placeholder="Total" />
+                  <input type="number" inputMode="numeric" value={sub.obtained} onChange={(e) => handleSubjectChange(idx, 'obtained', e.target.value)} className="vends-input" placeholder="Obt" />
                   <button onClick={() => removeSubject(idx)} style={{ background: '#ef4444', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer', height: '32px' }}>✕</button>
                 </div>
               ))}

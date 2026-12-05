@@ -766,14 +766,26 @@ export default function AIActions() {
         `${API_BASE_URL}/ai/ask`,
         {
           question:
-            'Rewrite this school-to-parent message. Keep every fact (names, amounts, dates, status, roll numbers). Make it clear, polite, and professional. Reply with ONLY the improved message — no title, no explanation.\n\n---\n' +
-            original,
+            'You are rewriting a message a school will send to one parent in chat.\n' +
+            'Rules:\n' +
+            '- Keep every fact (student name, roll, class, subjects, marks, dates, fees, attendance).\n' +
+            '- Reply with ONLY the parent message body.\n' +
+            '- Do NOT add school statistics, live snapshots, student counts, teacher counts, pending fee totals, or admin notes.\n' +
+            '- Do NOT add markdown fences or a title.\n\n' +
+            'Message to improve:\n---\n' +
+            original +
+            '\n---',
           webSearch: false,
         },
         { headers: h() }
       )
       let polished = String(res.data?.answer || res.data?.text || '').trim()
       polished = polished.replace(/^```[\s\S]*?\n/, '').replace(/\n```$/, '').trim()
+      polished = polished
+        .replace(/\n*Live school snapshot[\s\S]*$/i, '')
+        .replace(/\n*[-•]\s*Students:\s*\d+[\s\S]*$/i, '')
+        .replace(/\n*Pending fee[\s\S]*$/i, '')
+        .trim()
       if (!polished || polished.length < 20) {
         setMsg(res.data?.error || 'AI returned empty text. Check API keys / token budget.')
         return

@@ -243,7 +243,9 @@ export default function DateSheetGenerator() {
     try {
       let created = 0
       let skipped = 0
+      let failed = 0
       let unmatched = []
+      let failedRows = []
       try {
         const { data } = await axios.post(`${API_BASE_URL}/exams/from-datesheet`, {
           schoolId,
@@ -258,77 +260,101 @@ export default function DateSheetGenerator() {
         })
         created = Number(data.created || 0)
         skipped = Number(data.skipped || 0)
+        failed = Number(data.failed || 0)
         unmatched = data.unmatchedClasses || []
+        failedRows = data.failedRows || []
+      } catch (apiErr) {
+        // fall through to per-row create
+        failedRows.push({ subject: 'sync', error: apiErr.response?.data?.error || apiErr.message })
+      }
+
+      // Always ensure each subject+class is present (idempotent via unique index)
+      let classList = []
+      try {
+        const cr = await axios.get(`${API_BASE_URL}/classes/${schoolId}`)
+        classList = Array.isArray(cr.data) ? cr.data : (cr.data?.classes || [])
+      } catch (_) {}
+      const resolveClassId = (cname) => {
+        const n = String(cname || '').toLowerCase().trim()
+        if (!n) return null
+        const hit = classList.find((c) => {
+          const cn = String(c.name || '').toLowerCase().trim()
+          return cn === n || cn.includes(n) || n.includes(cn)
+        })
+        return hit?._id || null
+      }
+      let yearId = ''
+      try {
+        const yr = await axios.get(`${API_BASE_URL}/academic-years/${schoolId}`)
+        const years = Array.isArray(yr.data) ? yr.data : []
+        yearId = (years.find((y) => y.isCurrent) || years[0] || {})._id || ''
       } catch (_) {}
 
-      // Ensure every subject row becomes an exam in Exams & Results
-      if (true) {
-        let classList = []
-        try {
-          const cr = await axios.get(`${API_BASE_URL}/classes/${schoolId}`)
-          classList = Array.isArray(cr.data) ? cr.data : (cr.data?.classes || [])
-        } catch (_) {}
-        const resolveClassId = (cname) => {
-          const n = String(cname || '').toLowerCase().trim()
-          const hit = classList.find((c) => {
-            const cn = String(c.name || '').toLowerCase()
-            return cn === n || (n && cn.includes(n)) || (cn && n.includes(cn))
-          })
-          return hit?._id || null
+      for (const r of validRows) {
+        const sub = String(r.subject || '').trim()
+        const classSectionId = resolveClassId(r.className)
+        if (!classSectionId) {
+          if (r.className && !unmatched.includes(r.className)) unmatched.push(String(r.className))
+          continue
         }
-        let yearId = ''
+        if (!yearId) {
+          failedRows.push({ subject: sub, error: 'No academic year — create one in Academic Years' })
+          failed += 1
+          continue
+        }
         try {
-          const yr = await axios.get(`${API_BASE_URL}/academic-years/${schoolId}`)
-          const years = Array.isArray(yr.data) ? yr.data : []
-          yearId = (years.find((y) => y.isCurrent) || years[0] || {})._id || ''
-        } catch (_) {}
-        for (const r of validRows) {
-          const classSectionId = resolveClassId(r.className)
-          if (!classSectionId) {
-            if (r.className && !unmatched.includes(r.className)) unmatched.push(String(r.className))
-            continue
-          }
-          try {
-            await axios.post(`${API_BASE_URL}/exams`, {
-              schoolId,
-              name: name.trim(),
-              subject: String(r.subject || '').trim(),
-              classSectionId,
-              academicYearId: yearId || undefined,
-              type: 'Term',
-              maximumMarks: Number(r.marks) || 100,
-              passMarks: Math.round((Number(r.marks) || 100) * 0.33),
-              startDate: r.date,
-              endDate: r.date,
-            })
-            created += 1
-          } catch {
-            skipped += 1
+          await axios.post(`${API_BASE_URL}/exams`, {
+            schoolId,
+            name: name.trim(),
+            subject: sub,
+            classSectionId,
+            academicYearId: yearId,
+            type: 'Term',
+            maximumMarks: Number(r.marks) || 100,
+            passMarks: Math.round((Number(r.marks) || 100) * 0.33),
+            startDate: r.date,
+            endDate: r.date,
+          })
+          created += 1
+        } catch (e) {
+          if (e?.response?.status === 409 || e?.response?.data?.error?.includes?.('already exists')) skipped += 1
+          else {
+            failed += 1
+            failedRows.push({ subject: sub, error: e?.response?.data?.error || e.message })
           }
         }
       }
 
       const parts = [`Saved: ${entry.name}`]
-      parts.push(`Exams module: ${created} created, ${skipped} skipped`)
-      if (unmatched.length) {
-        parts.push(`Classes not found (create in Classes first): ${unmatched.join(', ')}`)
+      parts.push(`Exams & Results: ${created} new, ${skipped} already listed, ${failed} failed`)
+      if (unmatched.length) parts.push(`Class not found: ${unmatched.join(', ')} — create exact name in Classes module`)
+      if (failedRows.length) {
+        parts.push('Errors: ' + failedRows.slice(0, 6).map((f) => `${f.subject}: ${f.error}`).join('; '))
       }
-      parts.push('Open Exams & Results — each date sheet name appears as its own exam title.')
+      parts.push('Exams & Results should list one row per subject. Enter Marks opens all subjects for that exam name + class.')
       alert(parts.join('\n'))
     } catch (err) {
-      alert(
-        `Saved locally: ${entry.name}\n` +
-          'Could not sync to Exams: ' +
-          (err.response?.data?.error || err.message)
-      )
+      alert(`Saved locally: ${entry.name}\nCould not sync to Exams: ${err.response?.data?.error || err.message}`)
     }
   }
   const loadNamedSheet = () => {
     const all = listSavedSheets()
     if (!all.length) return alert('No saved date sheets yet.')
     const names = all.map((x, i) => `${i + 1}. ${x.name}`).join('\n')
-    const pick = window.prompt('Load number:\n' + names)
-    const idx = Number(pick) - 1
+    const pick = window.prompt(
+      'Load number (or type D1 / D2 to remove from this browser list — Exams rows stay until deleted in Exams & Results):\n' + names
+    )
+    if (pick == null || String(pick).trim() === '') return
+    const raw = String(pick).trim()
+    if (/^d\d+$/i.test(raw)) {
+      const di = Number(raw.slice(1)) - 1
+      if (!all[di]) return alert('Invalid delete number')
+      if (!window.confirm(`Remove "${all[di].name}" from Load list on this device?`)) return
+      localStorage.setItem(SHEET_KEY, JSON.stringify(all.filter((_, i) => i !== di)))
+      alert('Removed from Load list. Delete matching rows in Exams & Results separately if needed.')
+      return
+    }
+    const idx = Number(raw) - 1
     if (!all[idx]) return alert('Invalid')
     const s = all[idx]
     if (s.meta) setMeta(s.meta)
@@ -338,9 +364,6 @@ export default function DateSheetGenerator() {
     if (s.wmLogoUrl != null) setWmLogoUrl(s.wmLogoUrl)
     if (typeof s.skipSunday === 'boolean') setSkipSunday(s.skipSunday)
   }
-  
-
-
 
   const queueDateSheetToAI = async () => {
     if (readOnly) {
