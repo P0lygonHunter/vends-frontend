@@ -10,6 +10,8 @@ const PaymentSchema = new mongoose.Schema({
   methodLabel: { type: String, required: true },
   accountDetail: { type: String, default: '' },
   transactionId: { type: String, required: true, trim: true },
+  /** Payment screenshot (JazzCash/EP/bank receipt) as data-URL — required on submit */
+  proofImage: { type: String, default: '' },
   notes: { type: String, default: '', trim: true },
   status: {
     type: String,

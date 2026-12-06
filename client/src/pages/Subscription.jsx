@@ -16,6 +16,7 @@ export default function Subscription() {
   const [methods, setMethods] = useState([])
   const [selectedMethodId, setSelectedMethodId] = useState('')
   const [transactionId, setTransactionId] = useState('')
+  const [proofImage, setProofImage] = useState('')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitMsg, setSubmitMsg] = useState('')
@@ -185,9 +186,29 @@ export default function Subscription() {
   const openPaymentModal = (plan) => {
     setSubmitMsg('')
     setTransactionId('')
+    setProofImage('')
     setNotes('')
     setPaymentPlan(plan)
     if (methods.length) setSelectedMethodId(methods[0]._id)
+  }
+
+  const onPickProof = (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    setSubmitMsg('')
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setSubmitMsg('Screenshot must be a JPEG, PNG or WebP image.')
+      return
+    }
+    if (file.size > 900 * 1024) {
+      setSubmitMsg('Screenshot is too large. Keep under ~900KB.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => setProofImage(String(reader.result || ''))
+    reader.onerror = () => setSubmitMsg('Could not read image file.')
+    reader.readAsDataURL(file)
   }
 
   const selectedMethod = methods.find((m) => m._id === selectedMethodId)
@@ -204,8 +225,12 @@ export default function Subscription() {
 
   const submitPayment = async () => {
     setSubmitMsg('')
-    if (!selectedMethodId || !transactionId.trim()) {
-      setSubmitMsg('Select a payment method and enter transaction ID.')
+    if (!selectedMethodId || !transactionId.trim() || transactionId.trim().length < 4) {
+      setSubmitMsg('Select a payment method and enter a valid transaction ID.')
+      return
+    }
+    if (!proofImage) {
+      setSubmitMsg('Payment screenshot is required (and transaction ID). Both are compulsory.')
       return
     }
     try {
@@ -214,10 +239,12 @@ export default function Subscription() {
         plan: paymentPlan.key,
         methodId: selectedMethodId,
         transactionId: transactionId.trim(),
+        proofImage,
         notes: notes.trim(),
       })
-      setSubmitMsg('Payment submitted. Status: Pending verification.')
+      setSubmitMsg('Payment submitted with screenshot. Status: Pending verification.')
       setPaymentPlan(null)
+      setProofImage('')
       loadAll()
     } catch (err) {
       setSubmitMsg(err.response?.data?.error || 'Unable to submit payment.')
@@ -582,10 +609,11 @@ export default function Subscription() {
 
             <div className="p-6">
               <div className="p-4 rounded-xl mb-5 text-sm" style={{ background: '#e0f2fe', color: '#075985' }}>
-                1. Choose a payment method and pay the amount.<br />
-                2. Enter the transaction / reference ID.<br />
-                3. Submit — status stays <strong>Pending</strong> until CEO verifies.<br />
-                4. After approval your plan activates and a receipt is generated.
+                1. Choose a payment method, copy the number, and pay the amount.<br />
+                2. Enter the <strong>transaction / reference ID</strong> (required).<br />
+                3. Upload a <strong>payment screenshot</strong> (required — JPEG/PNG/WebP).<br />
+                4. Submit — status stays <strong>Pending</strong> until CEO verifies both TID + screenshot.<br />
+                5. After approval your plan activates and a receipt is generated.
               </div>
 
               {methods.length === 0 ? (
@@ -610,8 +638,20 @@ export default function Subscription() {
               )}
 
               <div className="mb-4">
-                <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Transaction / Reference ID</label>
-                <input value={transactionId} onChange={(e) => setTransactionId(e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none" style={{ borderColor: '#e2e8f0' }} placeholder="e.g. JC123456789" />
+                <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Transaction / Reference ID <span style={{ color: '#dc2626' }}>*</span></label>
+                <input value={transactionId} onChange={(e) => setTransactionId(e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none" style={{ borderColor: '#e2e8f0' }} placeholder="e.g. JC123456789" required />
+                <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>From JazzCash / EasyPaisa / bank SMS or app history.</p>
+              </div>
+              <div className="mb-4">
+                <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Payment screenshot <span style={{ color: '#dc2626' }}>*</span></label>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPickProof} className="w-full text-sm" />
+                <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>Compulsory. Clear photo of the success screen or receipt (max ~900KB).</p>
+                {proofImage && (
+                  <div className="mt-3 relative inline-block">
+                    <img src={proofImage} alt="Payment proof" className="max-h-40 rounded-xl border" style={{ borderColor: '#e2e8f0' }} />
+                    <button type="button" onClick={() => setProofImage('')} className="absolute top-1 right-1 px-2 py-0.5 rounded-lg text-xs font-bold text-white" style={{ background: '#dc2626' }}>Remove</button>
+                  </div>
+                )}
               </div>
               <div className="mb-4">
                 <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Notes (optional)</label>

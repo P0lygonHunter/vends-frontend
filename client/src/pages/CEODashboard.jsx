@@ -50,6 +50,7 @@ export default function CEODashboard() {
   const [payments, setPayments] = useState([])
   const [paymentMethods, setPaymentMethods] = useState([])
   const [paymentsLoading, setPaymentsLoading] = useState(false)
+  const [proofPreview, setProofPreview] = useState(null)
   const [methodForm, setMethodForm] = useState({
     type: 'jazzcash', label: '', accountDetail: '', accountTitle: '', instructions: '', isActive: true
   })
@@ -2195,7 +2196,7 @@ export default function CEODashboard() {
                         <table className="w-full border-collapse">
                           <thead>
                             <tr style={{ background: '#f8fafc' }}>
-                              {['School', 'Plan', 'Amount', 'Method', 'Txn ID', 'Status', 'Date', 'Action'].map(h => (
+                              {['School', 'Plan', 'Amount', 'Method', 'Txn ID', 'Proof', 'Status', 'Date', 'Action'].map(h => (
                                 <th key={h} className="text-left px-4 py-3 text-xs font-bold uppercase" style={{ color: '#94a3b8', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
                               ))}
                             </tr>
@@ -2204,13 +2205,27 @@ export default function CEODashboard() {
                             {filteredPayments.map(p => (
                               <tr key={p._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                                 <td className="px-4 py-3 text-sm">
-                                  <div className="font-semibold">{p.schoolName}</div>
-                                  <div className="text-xs" style={{ color: '#94a3b8' }}>{p.schoolEmail}</div>
+                                  <div className="font-semibold">{p.schoolName || '—'}</div>
+                                  <div className="text-xs" style={{ color: '#94a3b8' }}>{p.schoolEmail || ''}</div>
                                 </td>
                                 <td className="px-4 py-3 text-sm capitalize">{p.plan}</td>
                                 <td className="px-4 py-3 text-sm font-semibold">PKR {Number(p.amount).toLocaleString('en-PK')}</td>
                                 <td className="px-4 py-3 text-sm">{p.methodLabel}</td>
                                 <td className="px-4 py-3 text-sm font-mono text-xs">{p.transactionId}</td>
+                                <td className="px-4 py-3 text-sm">
+                                  {p.proofImage && String(p.proofImage).startsWith('data:image') ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setProofPreview({ src: p.proofImage, school: p.schoolName, txn: p.transactionId })}
+                                      className="block"
+                                      title="View screenshot"
+                                    >
+                                      <img src={p.proofImage} alt="Proof" className="h-12 w-12 object-cover rounded-lg border" style={{ borderColor: '#e2e8f0' }} />
+                                    </button>
+                                  ) : (
+                                    <span className="text-xs" style={{ color: '#94a3b8' }}>No SS</span>
+                                  )}
+                                </td>
                                 <td className="px-4 py-3 text-sm">
                                   <span className="px-2 py-1 rounded-full text-xs font-bold" style={{
                                     background: p.status === 'paid' ? '#ecfdf5' : p.status === 'pending' ? '#fff7ed' : '#fef2f2',
@@ -2221,7 +2236,7 @@ export default function CEODashboard() {
                                 <td className="px-4 py-3 text-xs" style={{ color: '#64748b' }}>{formatDateTime(p.createdAt)}</td>
                                 <td className="px-4 py-3 text-sm">
                                   {p.status === 'pending' && (
-                                    <div className="flex gap-2">
+                                    <div className="flex gap-2 flex-wrap">
                                       <button onClick={() => handleApprovePayment(p._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#059669' }}>Approve</button>
                                       <button onClick={() => handleRejectPayment(p._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#fef2f2', color: '#dc2626' }}>Reject</button>
                                     </div>
@@ -3551,6 +3566,31 @@ Promo label</label>
 
                 </div>
 
+              </div>
+            </div>
+          )}
+
+          {/* Payment screenshot lightbox */}
+          {proofPreview && (
+            <div
+              className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+              style={{ background: 'rgba(15,23,42,0.85)' }}
+              onClick={() => setProofPreview(null)}
+              role="dialog"
+              aria-modal="true"
+            >
+              <div
+                className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-auto p-4 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <div className="font-bold text-sm">{proofPreview.school || 'Payment proof'}</div>
+                    <div className="text-xs font-mono mt-0.5" style={{ color: '#64748b' }}>Txn: {proofPreview.txn}</div>
+                  </div>
+                  <button type="button" onClick={() => setProofPreview(null)} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#f1f5f9', color: '#475569' }}>Close</button>
+                </div>
+                <img src={proofPreview.src} alt="Payment screenshot" className="w-full rounded-xl border" style={{ borderColor: '#e2e8f0' }} />
               </div>
             </div>
           )}
