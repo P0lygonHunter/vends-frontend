@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   communityLogin, sendBroadcast, sendBulkChat, listConversations, listContacts,
-  openConversation, getConversationMessages, sendAdminMessage,
+  openConversation, getConversationMessages, sendAdminMessage, editAdminMessage, deleteAdminMessage,
 } = require('../controllers/communityController');
 const { requireSchoolAuth, requireSchoolScope, requireModuleAccess, loginRateLimit, broadcastRateLimit } = require('../middleware/auth');
 
@@ -18,5 +18,7 @@ router.get('/community/conversations', requireSchoolAuth, requireSchoolScope, re
 router.post('/community/conversations/open', requireSchoolAuth, requireSchoolScope, requireModuleAccess('chat'), openConversation);
 router.get('/community/conversations/:id/messages', requireSchoolAuth, requireSchoolScope, requireModuleAccess('chat'), getConversationMessages);
 router.post('/community/conversations/:id/messages', requireSchoolAuth, requireSchoolScope, requireModuleAccess('chat'), sendAdminMessage);
+router.patch('/community/conversations/:id/messages/:messageId', requireSchoolAuth, requireSchoolScope, requireModuleAccess('chat'), editAdminMessage);
+router.delete('/community/conversations/:id/messages/:messageId', requireSchoolAuth, requireSchoolScope, requireModuleAccess('chat'), deleteAdminMessage);
 
 module.exports = router;

@@ -325,6 +325,51 @@ exports.sendAdminMessage = async (req, res) => {
   }
 };
 
+
+exports.editAdminMessage = async (req, res) => {
+  try {
+    const conversation = await Conversation.findOne({ _id: req.params.id, schoolId: req.schoolId });
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+    const message = await Message.findOne({
+      _id: req.params.messageId,
+      conversationId: conversation._id,
+      schoolId: req.schoolId,
+    });
+    if (!message) return res.status(404).json({ error: 'Message not found.' });
+    if (message.senderType !== 'admin') {
+      return res.status(403).json({ error: 'Only your own school messages can be edited.' });
+    }
+    const text = String(req.body.text || '').trim();
+    if (!text) return res.status(400).json({ error: 'Message text is required.' });
+    message.text = text.slice(0, 4000);
+    message.editedAt = new Date();
+    await message.save();
+    res.json(message);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
+exports.deleteAdminMessage = async (req, res) => {
+  try {
+    const conversation = await Conversation.findOne({ _id: req.params.id, schoolId: req.schoolId });
+    if (!conversation) return res.status(404).json({ error: 'Conversation not found.' });
+    const message = await Message.findOne({
+      _id: req.params.messageId,
+      conversationId: conversation._id,
+      schoolId: req.schoolId,
+    });
+    if (!message) return res.status(404).json({ error: 'Message not found.' });
+    if (message.senderType !== 'admin') {
+      return res.status(403).json({ error: 'Only your own school messages can be deleted.' });
+    }
+    await Message.deleteOne({ _id: message._id });
+    res.json({ ok: true, deletedId: message._id });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
 async function pushBroadcastFcm(schoolId, audience, docs, title, message) {
   try {
     const body = String(message || title || 'New announcement').slice(0, 200);

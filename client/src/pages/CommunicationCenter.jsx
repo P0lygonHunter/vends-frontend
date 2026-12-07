@@ -329,6 +329,29 @@ function MessagesPanel() {
     }
   }
 
+  const editMessage = async (messageId, newText) => {
+    if (!selected?.conversationId || !messageId) return
+    const { data } = await axios.patch(
+      `${API_BASE_URL}/community/conversations/${selected.conversationId}/messages/${messageId}`,
+      { text: newText }
+    )
+    setMessages((list) =>
+      list.map((m) =>
+        String(m._id) === String(messageId)
+          ? { ...m, text: newText, editedAt: data?.editedAt || new Date().toISOString(), ...(data && typeof data === 'object' ? data : {}) }
+          : m
+      )
+    )
+  }
+
+  const deleteMessage = async (messageId) => {
+    if (!selected?.conversationId || !messageId) return
+    await axios.delete(
+      `${API_BASE_URL}/community/conversations/${selected.conversationId}/messages/${messageId}`
+    )
+    setMessages((list) => list.filter((m) => String(m._id) !== String(messageId)))
+  }
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return contacts
@@ -466,7 +489,7 @@ function MessagesPanel() {
               <div className="px-3 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 border-b border-emerald-100">{prefillHint}</div>
             )}
             <div className="flex-1 min-h-0">
-              <ChatWindow messages={messages} mySenderType="admin" onSend={handleSend} sending={sending} chatCaps={chatCaps} initialText={prefillText} />
+              <ChatWindow messages={messages} mySenderType="admin" onSend={handleSend} sending={sending} chatCaps={chatCaps} initialText={prefillText} onEditMessage={editMessage} onDeleteMessage={deleteMessage} />
             </div>
           </>
         ) : (

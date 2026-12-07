@@ -517,10 +517,18 @@ export default function AIActions() {
         const [contacts, students] = await Promise.all([fetchParentContacts(), fetchStudents(schoolId)])
         const targets = students.filter((s) => {
           if (!classNames.length) return true
-          const cname = String(s.classSectionId?.name || s.className || '').toLowerCase()
+          const cname = String(s.classSectionId?.name || s.className || s.grade || '')
+            .toLowerCase()
+            .trim()
+            .replace(/\s*\([^)]*\)\s*$/, '')
           return classNames.some((cn) => {
-            const n = String(cn).toLowerCase()
-            return cname === n || cname.includes(n.split(' ')[0]) || n.includes(cname.split(' ')[0])
+            const n = String(cn).toLowerCase().trim()
+            return (
+              cname === n ||
+              cname.includes(n) ||
+              n.includes(cname) ||
+              cname.split(' - ')[0] === n.split(' - ')[0]
+            )
           })
         })
         for (const st of targets) {
@@ -1030,7 +1038,22 @@ export default function AIActions() {
                     {a.status === 'pending' && <input type="checkbox" className="mt-1" checked={!!selected[a._id]} onChange={(e) => setSelected({ ...selected, [a._id]: e.target.checked })} />}
                     <div className="flex-1 min-w-0">
                       <div className="text-xs font-semibold mb-1"><span className="px-2 py-0.5 rounded-full mr-2" style={{ background: '#e0f2fe', color: '#0369a1' }}>{typeLabel(a.type)}</span>{a.status}</div>
-                      <div className="text-sm font-semibold">{a.type === 'teacher_message' ? (a.teacherName || 'Teacher') : a.type === 'event_notice' ? (a.studentName || 'Event / announcement') : (a.studentName || '—')}{a.grade ? ` · Class ${a.grade}` : ''}{a.type === 'teacher_message' ? '' : (a.parentName ? ` → ${a.parentName}` : (a.type === 'event_notice' ? '' : ' → No parent'))}{a.parentPhone ? ` (${a.parentPhone})` : ''}</div>
+                      <div className="text-sm font-semibold">{a.type === 'teacher_message'
+                        ? (a.teacherName || a.parentName || 'Teacher')
+                        : a.type === 'event_notice'
+                          ? (a.studentName || 'Event / announcement')
+                          : (a.studentName || '—')}
+                      {a.grade ? ` · Class ${a.grade}` : ''}
+                      {a.type === 'teacher_message'
+                        ? (a.parentName ? ` → ${a.parentName}` : '')
+                        : a.parentName
+                          ? ` → ${a.parentName}`
+                          : a.type === 'event_notice'
+                            ? ''
+                            : a.type === 'date_sheet' && (a.meta?.fanOut || !a.parentId)
+                              ? ` → Class parents/teachers on Approve`
+                              : ' → No parent linked'}
+                      {a.parentPhone ? ` (${a.parentPhone})` : ''}</div>
                       {editId === a._id ? <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={3} className="w-full mt-2 p-2 rounded-xl border text-sm" /> : <p className="text-sm mt-1 whitespace-pre-wrap" style={{ color: '#334155' }}>{a.body}</p>}
                       {a.error && <p className="text-xs text-red-600 mt-1">{a.error}</p>}
                       {a.type === 'event_notice' && a.status === 'pending' && (

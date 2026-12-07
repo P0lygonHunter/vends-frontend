@@ -8,6 +8,7 @@ const MessageSchema = new mongoose.Schema({
   mediaType: { type: String, enum: ['none', 'image', 'audio'], default: 'none' },
   mediaData: { type: String, default: '' },
   readAt: { type: Date, default: null },
+  editedAt: { type: Date, default: null },
   /** WhatsApp-style reply quote */
   replyTo: {
     messageId: { type: mongoose.Schema.Types.ObjectId, default: null },

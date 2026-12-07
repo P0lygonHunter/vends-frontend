@@ -105,11 +105,19 @@ export default function ChatWindow({
     e?.preventDefault?.()
     const trimmed = text.trim()
     if (!trimmed && !pendingImage) return
-    // Edit existing message
-    if (editingId && onEditMessage) {
-      try {
-        await onEditMessage(editingId, trimmed)
-      } catch (_) {}
+    // Edit existing message (never fall through to send-as-new)
+    if (editingId) {
+      if (onEditMessage) {
+        try {
+          await onEditMessage(editingId, trimmed)
+        } catch (err) {
+          window.alert(err?.response?.data?.error || err?.message || 'Could not edit message')
+          return
+        }
+      } else {
+        window.alert('Edit is not available in this chat view.')
+        return
+      }
       setEditingId(null)
       setEditText('')
       setText('')
@@ -270,7 +278,7 @@ export default function ChatWindow({
                     <div className="whitespace-pre-wrap break-words text-[14.5px] leading-snug">{m.text}</div>
                   )}
                   <div className={`text-[10px] mt-1 flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`} style={{ opacity: 0.7 }}>
-                    {m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                    {(m.editedAt || m.edited) ? 'edited · ' : ''}{m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                   </div>
                 </div>
                 <button
