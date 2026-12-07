@@ -17,6 +17,8 @@ require('../models/FeePayment');
 require('../models/Conversation');
 require('../models/Message');
 require('../models/ClassSection');
+require('../models/Examination');
+require('../models/StudentMark');
 
 (async () => {
   await connectDB();

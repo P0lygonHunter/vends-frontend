@@ -104,6 +104,10 @@ app.get('/api/internal/warmup', async (req, res) => {
   try {
     const connectDB = require('./config/db');
     await connectDB();
+    try {
+      const Examination = require('./models/Examination');
+      await Examination.repairIndexes();
+    } catch (_) {}
     res.status(200).json({ ok: true, warm: true, ts: new Date().toISOString() });
   } catch (err) {
     res.status(503).json({ ok: false, error: err.message });
@@ -210,8 +214,15 @@ if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SUBSCRIPTION_CRO
 const PORT = process.env.PORT || 5000;
 
 if (process.env.NODE_ENV !== 'production') {
-  app.listen(PORT, () => {
+  app.listen(PORT, async () => {
     console.log(`Server running locally on port ${PORT}`);
+    try {
+      const Examination = require('./models/Examination');
+      const r = await Examination.repairIndexes();
+      if (r?.dropped?.length) console.log('[Examination] dropped legacy indexes', r.dropped);
+    } catch (e) {
+      console.warn('[Examination] index repair on boot', e.message);
+    }
   });
 }
 

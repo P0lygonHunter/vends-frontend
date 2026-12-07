@@ -132,6 +132,16 @@ function matchClassSection(classes, className) {
 /** Bulk create exam subject rows from Date Sheet (one row per subject). */
 exports.createFromDateSheet = async (req, res) => {
   try {
+    // Ensure multi-subject unique index is correct (legacy indexes blocked 2nd subject)
+    try {
+      if (!global.__examIndexRepaired) {
+        global.__examIndexRepaired = true;
+        await Examination.repairIndexes();
+      }
+    } catch (e) {
+      console.warn('[createFromDateSheet] index repair', e.message);
+    }
+
     const schoolId = req.body.schoolId || req.schoolId;
     const examSeries = String(req.body.examSeries || req.body.name || 'Exam').trim() || 'Exam';
     const type = String(req.body.type || 'Term').trim() || 'Term';
@@ -140,12 +150,31 @@ exports.createFromDateSheet = async (req, res) => {
     if (!rows.length) return res.status(400).json({ error: 'No date sheet rows.' });
 
     const classes = await ClassSection.find({ schoolId, status: { $ne: 'Inactive' } });
+    const AcademicYear = require('../models/AcademicYear');
+    let fallbackYearId = null;
+    try {
+      const years = await AcademicYear.find({ schoolId }).sort({ isCurrent: -1 });
+      fallbackYearId = (years.find((y) => y.isCurrent) || years[0] || {})?._id || null;
+    } catch (_) {}
+
+    // Dedupe by subject + class (same subject twice on sheet = one exam column)
+    const seen = new Set();
+    const uniqueRows = [];
+    for (const row of rows) {
+      const subject = String(row.subject || '').trim();
+      const className = String(row.className || row.class || '').trim();
+      const key = `${subject.toLowerCase()}|${className.toLowerCase()}`;
+      if (!subject || seen.has(key)) continue;
+      seen.add(key);
+      uniqueRows.push(row);
+    }
+
     const created = [];
-    const skipped = [];
+    const updated = [];
     const failed = [];
     const unmatchedClasses = new Set();
 
-    for (const row of rows) {
+    for (const row of uniqueRows) {
       const subject = String(row.subject || '').trim();
       const className = String(row.className || row.class || '').trim();
       const date = row.date || row.startDate;
@@ -153,7 +182,6 @@ exports.createFromDateSheet = async (req, res) => {
         failed.push({ subject: subject || '?', error: 'subject and date required' });
         continue;
       }
-      // Never store multi-subject in one field
       if (/[,،|/]/.test(subject)) {
         failed.push({ subject, error: 'One subject per row (no commas)' });
         continue;
@@ -161,53 +189,138 @@ exports.createFromDateSheet = async (req, res) => {
       const cls = matchClassSection(classes, className);
       if (!cls) {
         unmatchedClasses.add(className || '(empty)');
-        failed.push({ subject, error: `Class not found: ${className || '—'}. Create this class in Classes module first.` });
+        failed.push({
+          subject,
+          error: `Class not found: "${className || '—'}". Use exact name from Classes module.`,
+        });
+        continue;
+      }
+      const academicYearId = cls.academicYearId || fallbackYearId;
+      if (!academicYearId) {
+        failed.push({ subject, error: 'No academic year — create one in Academic Years and link the class.' });
         continue;
       }
       const maximumMarks = Math.max(1, Number(row.marks || row.maximumMarks || 100) || 100);
-      const passMarks = Math.min(maximumMarks, Math.max(0, Number(row.passMarks != null ? row.passMarks : Math.round(maximumMarks * 0.33))));
+      const passMarks = Math.min(
+        maximumMarks,
+        Math.max(0, Number(row.passMarks != null ? row.passMarks : Math.round(maximumMarks * 0.33)))
+      );
       const startDate = new Date(date);
+      if (Number.isNaN(startDate.getTime())) {
+        failed.push({ subject, error: `Invalid date: ${date}` });
+        continue;
+      }
       const endDate = row.endDate || row.resultDate ? new Date(row.endDate || row.resultDate) : startDate;
+
       try {
-        const examination = await Examination.create({
+        // Upsert by school + class + exam name + subject (allows many subjects per sheet)
+        const existing = await Examination.findOne({
           schoolId,
-          academicYearId: cls.academicYearId,
           classSectionId: cls._id,
           name: examSeries,
-          type,
           subject,
-          startDate,
-          endDate,
-          maximumMarks,
-          passMarks,
-          status: 'Marks Pending'
         });
-        const populated = await examination.populate([
-          { path: 'academicYearId', select: 'name' },
-          { path: 'classSectionId', select: 'name' }
-        ]);
-        created.push(populated);
+        if (existing) {
+          existing.academicYearId = academicYearId;
+          existing.type = type;
+          existing.startDate = startDate;
+          existing.endDate = endDate;
+          existing.maximumMarks = maximumMarks;
+          existing.passMarks = passMarks;
+          if (existing.status === 'Draft') existing.status = 'Marks Pending';
+          await existing.save();
+          const populated = await existing.populate([
+            { path: 'academicYearId', select: 'name' },
+            { path: 'classSectionId', select: 'name' },
+          ]);
+          updated.push(populated);
+        } else {
+          const examination = await Examination.create({
+            schoolId,
+            academicYearId,
+            classSectionId: cls._id,
+            name: examSeries,
+            type,
+            subject,
+            startDate,
+            endDate,
+            maximumMarks,
+            passMarks,
+            status: 'Marks Pending',
+          });
+          const populated = await examination.populate([
+            { path: 'academicYearId', select: 'name' },
+            { path: 'classSectionId', select: 'name' },
+          ]);
+          created.push(populated);
+        }
       } catch (err) {
+        // If legacy unique index still blocks, try one more index repair then retry once
         if (err.code === 11000) {
-          skipped.push({ subject, className: cls.name });
+          try {
+            await Examination.repairIndexes();
+            const examination = await Examination.findOneAndUpdate(
+              { schoolId, classSectionId: cls._id, name: examSeries, subject },
+              {
+                $set: {
+                  academicYearId,
+                  type,
+                  startDate,
+                  endDate,
+                  maximumMarks,
+                  passMarks,
+                  status: 'Marks Pending',
+                },
+                $setOnInsert: {
+                  schoolId,
+                  classSectionId: cls._id,
+                  name: examSeries,
+                  subject,
+                },
+              },
+              { upsert: true, new: true, runValidators: true }
+            );
+            const populated = await examination.populate([
+              { path: 'academicYearId', select: 'name' },
+              { path: 'classSectionId', select: 'name' },
+            ]);
+            created.push(populated);
+          } catch (err2) {
+            failed.push({
+              subject,
+              error:
+                err2.message ||
+                'Duplicate key — database still has an old unique index without subject. Contact support to drop legacy exam indexes.',
+            });
+          }
         } else {
           failed.push({ subject, error: err.message });
         }
       }
     }
 
+    const listed = [...created, ...updated].map((e) => ({
+      subject: e.subject,
+      className: e.classSectionId?.name || '',
+      examId: e._id,
+      name: e.name,
+    }));
+
     res.status(201).json({
       created: created.length,
-      skipped: skipped.length,
+      updated: updated.length,
+      skipped: 0,
       failed: failed.length,
       createdRows: created,
-      skippedRows: skipped,
+      updatedRows: updated,
+      skippedRows: [],
       failedRows: failed,
       unmatchedClasses: [...unmatchedClasses],
+      listedSubjects: listed,
       message:
-        created.length || skipped.length
-          ? `Exams synced: ${created.length} new, ${skipped.length} already listed.`
-          : failed[0]?.error || 'No exams created.'
+        created.length || updated.length
+          ? `Exams synced: ${created.length} new, ${updated.length} updated, ${failed.length} failed.`
+          : failed[0]?.error || 'No exams created.',
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

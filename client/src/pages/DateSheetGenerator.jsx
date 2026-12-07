@@ -235,7 +235,6 @@ export default function DateSheetGenerator() {
 
     const schoolId = localStorage.getItem('schoolId')
     const validRowsRaw = (rows || []).filter((r) => String(r.subject || '').trim() && String(r.date || '').trim())
-    // One exam row per subject + class (second Physics on same class is not a second column)
     const seenSub = new Set()
     const validRows = []
     for (const r of validRowsRaw) {
@@ -250,115 +249,58 @@ export default function DateSheetGenerator() {
     }
     setMeta((m) => ({ ...m, examSeries: name.trim() }))
     try {
-      let created = 0
-      let skipped = 0
-      let failed = 0
-      let unmatched = []
-      let failedRows = []
-      try {
-        const { data } = await axios.post(`${API_BASE_URL}/exams/from-datesheet`, {
-          schoolId,
-          examSeries: name.trim(),
-          type: 'Term',
-          rows: validRows.map((r) => ({
-            subject: String(r.subject || '').trim(),
-            className: String(r.className || '').trim(),
-            date: r.date,
-            marks: r.marks,
-          })),
-        })
-        created = Number(data.created || 0)
-        skipped = Number(data.skipped || 0)
-        failed = Number(data.failed || 0)
-        unmatched = data.unmatchedClasses || []
-        failedRows = data.failedRows || []
-      } catch (apiErr) {
-        // fall through to per-row create
-        failedRows.push({ subject: 'sync', error: apiErr.response?.data?.error || apiErr.message })
-      }
-
-      // Always ensure each subject+class is present (idempotent via unique index)
-      let classList = []
-      try {
-        const cr = await axios.get(`${API_BASE_URL}/classes/${schoolId}`)
-        classList = Array.isArray(cr.data) ? cr.data : (cr.data?.classes || [])
-      } catch (_) {}
-      const resolveClassId = (cname) => {
-        const n = String(cname || '').toLowerCase().trim()
-        if (!n) return null
-        const hit = classList.find((c) => {
-          const cn = String(c.name || '').toLowerCase().trim()
-          return cn === n || cn.includes(n) || n.includes(cn)
-        })
-        return hit?._id || null
-      }
-      let yearId = ''
-      try {
-        const yr = await axios.get(`${API_BASE_URL}/academic-years/${schoolId}`)
-        const years = Array.isArray(yr.data) ? yr.data : []
-        yearId = (years.find((y) => y.isCurrent) || years[0] || {})._id || ''
-      } catch (_) {}
-
-      for (const r of validRows) {
-        const sub = String(r.subject || '').trim()
-        const classSectionId = resolveClassId(r.className)
-        if (!classSectionId) {
-          if (r.className && !unmatched.includes(r.className)) unmatched.push(String(r.className))
-          continue
-        }
-        if (!yearId) {
-          failedRows.push({ subject: sub, error: 'No academic year — create one in Academic Years' })
-          failed += 1
-          continue
-        }
+      const { data } = await axios.post(`${API_BASE_URL}/exams/from-datesheet`, {
+        schoolId,
+        examSeries: name.trim(),
+        type: 'Term',
+        rows: validRows.map((r) => ({
+          subject: String(r.subject || '').trim(),
+          className: String(r.className || '').trim(),
+          date: r.date,
+          marks: r.marks,
+        })),
+      })
+      const created = Number(data.created || 0)
+      const updated = Number(data.updated || 0)
+      const failed = Number(data.failed || 0)
+      const failedRows = data.failedRows || []
+      const unmatched = data.unmatchedClasses || []
+      let listed = (data.listedSubjects || []).map(
+        (x) => `${x.subject || '?'} (${x.className || 'class'})`
+      )
+      if (!listed.length) {
         try {
-          await axios.post(`${API_BASE_URL}/exams`, {
-            schoolId,
-            name: name.trim(),
-            subject: sub,
-            classSectionId,
-            academicYearId: yearId,
-            type: 'Term',
-            maximumMarks: Number(r.marks) || 100,
-            passMarks: Math.round((Number(r.marks) || 100) * 0.33),
-            startDate: r.date,
-            endDate: r.date,
-          })
-          created += 1
-        } catch (e) {
-          if (e?.response?.status === 409 || e?.response?.data?.error?.includes?.('already exists')) skipped += 1
-          else {
-            failed += 1
-            failedRows.push({ subject: sub, error: e?.response?.data?.error || e.message })
-          }
-        }
+          const { data: allEx } = await axios.get(`${API_BASE_URL}/exams/${schoolId}`)
+          const list = Array.isArray(allEx) ? allEx : []
+          listed = list
+            .filter((e) => String(e.name || '').trim() === name.trim())
+            .map((e) => `${e.subject || '?'} (${e.classSectionId?.name || 'class'})`)
+        } catch (_) {}
       }
-
-      // Confirm what is actually in Exams for this sheet name
-      let listedSubjects = []
-      try {
-        const { data: allEx } = await axios.get(`${API_BASE_URL}/exams/${schoolId}`)
-        const list = Array.isArray(allEx) ? allEx : []
-        listedSubjects = list
-          .filter((e) => String(e.name || '').trim() === name.trim())
-          .map((e) => `${e.subject || '?'} (${e.classSectionId?.name || 'class'})`)
-      } catch (_) {}
-
       const parts = [`Saved: ${entry.name}`]
-      parts.push(`Sync attempts: ${created} new, ${skipped} already listed, ${failed} failed`)
-      if (unmatched.length) parts.push(`Class not found: ${unmatched.join(', ')} — name must match Classes module`)
+      parts.push(`Exams & Results: ${created} new, ${updated} updated, ${failed} failed`)
+      if (unmatched.length) {
+        parts.push(`Class not found: ${unmatched.join(', ')} — pick exact name from Classes module`)
+      }
       if (failedRows.length) {
-        parts.push('Errors: ' + failedRows.slice(0, 6).map((f) => `${f.subject}: ${f.error}`).join('; '))
+        parts.push(
+          'Errors:\n• ' +
+            failedRows
+              .slice(0, 8)
+              .map((f) => `${f.subject}: ${f.error}`)
+              .join('\n• ')
+        )
       }
-      if (listedSubjects.length) {
-        parts.push('Now in Exams & Results for this name:\n• ' + listedSubjects.join('\n• '))
+      if (listed.length) {
+        parts.push('Subjects in this exam set:\n• ' + listed.join('\n• '))
       } else {
-        parts.push('WARNING: No exam rows found in Exams for this name. Check class name matches Classes module exactly.')
+        parts.push('WARNING: No subjects in Exams for this name. Check class name matches Classes module.')
       }
-      parts.push('Note: same subject twice on one sheet = one subject column (not two).')
       alert(parts.join('\n'))
     } catch (err) {
-      alert(`Saved locally: ${entry.name}\nCould not sync to Exams: ${err.response?.data?.error || err.message}`)
+      alert(
+        `Saved locally: ${entry.name}\nCould not sync to Exams: ${err.response?.data?.error || err.message}`
+      )
     }
   }
   const loadNamedSheet = () => {
