@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Send, Paperclip, Mic, Square, X, Smile, Reply } from 'lucide-react'
+import { Send, Paperclip, Mic, Square, X, Smile, Reply, Copy, Info, Pencil, Trash2 } from 'lucide-react'
 
 const bubbleColors = {
   admin: { bg: '#0284c7', text: '#fff' },
@@ -216,7 +216,7 @@ export default function ChatWindow({
             e.stopPropagation()
             const x = e.clientX ?? e.touches?.[0]?.clientX ?? 80
             const y = e.clientY ?? e.touches?.[0]?.clientY ?? 120
-            setMsgMenu({ id: m._id, mine, x, y, text: m.text || '' })
+            setMsgMenu({ id: m._id, mine, x, y, text: m.text || '', msg: m })
           }
           return (
             <div
@@ -224,9 +224,23 @@ export default function ChatWindow({
               className={`w-full flex ${mine ? 'justify-end' : 'justify-start'} mb-1 group`}
               onContextMenu={openMenu}
               onTouchStart={(e) => {
+                const t0 = e.touches?.[0]
+                touchStartX.current = t0?.clientX || 0
+                touchStartY.current = t0?.clientY || 0
                 longPressTimer.current = setTimeout(() => openMenu(e), 480)
               }}
-              onTouchEnd={() => clearTimeout(longPressTimer.current)}
+              onTouchEnd={(e) => {
+                clearTimeout(longPressTimer.current)
+                const t0 = e.changedTouches?.[0]
+                if (!t0) return
+                const dx = t0.clientX - touchStartX.current
+                const dy = t0.clientY - touchStartY.current
+                // Swipe right → reply (mobile)
+                if (dx > 56 && Math.abs(dy) < 40) {
+                  setReplyTo(m)
+                  setMsgMenu(null)
+                }
+              }}
               onTouchMove={() => clearTimeout(longPressTimer.current)}
             >
               <div className="relative max-w-[78%] min-w-[48px]">
@@ -361,18 +375,113 @@ export default function ChatWindow({
       {msgMenu && (
         <div className="fixed inset-0 z-[90]" onClick={() => setMsgMenu(null)}>
           <div
-            className="absolute bg-white rounded-xl shadow-xl border py-1 min-w-[200px] text-sm"
+            className="absolute bg-[#1f2c34] text-white rounded-2xl shadow-2xl overflow-hidden min-w-[220px] text-sm"
             style={{
-              borderColor: '#e2e8f0',
-              left: Math.min(msgMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 400) - 220),
-              top: Math.min(msgMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 600) - 200),
+              left: Math.min(msgMenu.x, (typeof window !== 'undefined' ? window.innerWidth : 400) - 240),
+              top: Math.min(msgMenu.y, (typeof window !== 'undefined' ? window.innerHeight : 600) - 320),
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            {/* React row */}
+            <div className="flex items-center justify-between gap-1 px-3 py-2 border-b border-white/10 bg-[#2a3942]">
+              {['👍', '❤️', '😂', '😮', '😢', '🙏'].map((em) => (
+                <button
+                  key={em}
+                  type="button"
+                  className="text-xl leading-none p-1 hover:scale-110 transition"
+                  onClick={() => {
+                    // Local react: append emoji as quick reply / reaction note
+                    if (onSend) {
+                      onSend({ text: em, mediaType: 'none', mediaData: '', replyTo: msgMenu.msg ? {
+                        messageId: msgMenu.id,
+                        text: previewLabel(msgMenu.msg),
+                        mediaType: msgMenu.msg.mediaType || 'none',
+                        senderType: msgMenu.msg.senderType || '',
+                      } : undefined })
+                    }
+                    setMsgMenu(null)
+                  }}
+                >
+                  {em}
+                </button>
+              ))}
+              {msgMenu.mine && onDeleteMessage && (
+                <button
+                  type="button"
+                  className="p-1.5 rounded-full text-rose-400 hover:bg-white/10 ml-1"
+                  title="Delete"
+                  onClick={async () => {
+                    try {
+                      await onDeleteMessage(msgMenu.id, 'everyone')
+                    } catch (_) {
+                      try { await onDeleteMessage(msgMenu.id, 'me') } catch (__) {}
+                    }
+                    setMsgMenu(null)
+                  }}
+                >
+                  <Trash2 size={18} />
+                </button>
+              )}
+              {!msgMenu.mine && onDeleteMessage && (
+                <button
+                  type="button"
+                  className="p-1.5 rounded-full text-slate-300 hover:bg-white/10 ml-1"
+                  title="Delete for me"
+                  onClick={async () => {
+                    try { await onDeleteMessage(msgMenu.id, 'me') } catch (_) {}
+                    setMsgMenu(null)
+                  }}
+                >
+                  <Trash2 size={18} />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center gap-3"
+              onClick={() => {
+                const info = [
+                  msgMenu.mine ? 'You' : (msgMenu.msg?.senderType || 'Sender'),
+                  msgMenu.text ? `“${String(msgMenu.text).slice(0, 80)}”` : '(media)',
+                  msgMenu.msg?.createdAt ? new Date(msgMenu.msg.createdAt).toLocaleString() : '',
+                ].filter(Boolean).join('
+')
+                window.alert(info || 'Message info')
+                setMsgMenu(null)
+              }}
+            >
+              <Info size={16} className="opacity-80" /> Message info
+            </button>
+            <button
+              type="button"
+              className="w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center gap-3"
+              onClick={() => {
+                if (msgMenu.msg) setReplyTo(msgMenu.msg)
+                setMsgMenu(null)
+              }}
+            >
+              <Reply size={16} className="opacity-80" /> Reply
+            </button>
+            <button
+              type="button"
+              className="w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center gap-3"
+              onClick={async () => {
+                const txt = msgMenu.text || ''
+                try {
+                  await navigator.clipboard.writeText(txt)
+                } catch {
+                  window.prompt('Copy:', txt)
+                }
+                setMsgMenu(null)
+              }}
+            >
+              <Copy size={16} className="opacity-80" /> Copy
+            </button>
             {msgMenu.mine && (
               <button
                 type="button"
-                className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-800 font-semibold"
+                className="w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center gap-3"
                 onClick={() => {
                   setEditingId(msgMenu.id)
                   setEditText(msgMenu.text || '')
@@ -380,26 +489,30 @@ export default function ChatWindow({
                   setMsgMenu(null)
                 }}
               >
-                Edit message
+                <Pencil size={16} className="opacity-80" /> Edit
+              </button>
+            )}
+            {msgMenu.mine && (
+              <button
+                type="button"
+                className="w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center gap-3 text-rose-400"
+                onClick={async () => {
+                  if (onDeleteMessage && msgMenu.id) {
+                    try {
+                      await onDeleteMessage(msgMenu.id, 'everyone')
+                    } catch (_) {
+                      try { await onDeleteMessage(msgMenu.id, 'me') } catch (__) {}
+                    }
+                  }
+                  setMsgMenu(null)
+                }}
+              >
+                <Trash2 size={16} /> Delete for everyone
               </button>
             )}
             <button
               type="button"
-              className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-rose-600 font-semibold"
-              onClick={async () => {
-                if (onDeleteMessage && msgMenu.id) {
-                  try { await onDeleteMessage(msgMenu.id, 'everyone') } catch (_) {
-                    try { await onDeleteMessage(msgMenu.id, 'me') } catch (__) {}
-                  }
-                }
-                setMsgMenu(null)
-              }}
-            >
-              Delete for everyone
-            </button>
-            <button
-              type="button"
-              className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-700 font-semibold"
+              className="w-full text-left px-4 py-2.5 hover:bg-white/10 flex items-center gap-3 text-slate-200"
               onClick={async () => {
                 if (onDeleteMessage && msgMenu.id) {
                   try { await onDeleteMessage(msgMenu.id, 'me') } catch (_) {}
@@ -407,9 +520,13 @@ export default function ChatWindow({
                 setMsgMenu(null)
               }}
             >
-              Delete for me
+              <Trash2 size={16} className="opacity-70" /> Delete for me
             </button>
-            <button type="button" className="w-full text-left px-4 py-2.5 hover:bg-slate-50 text-slate-500" onClick={() => setMsgMenu(null)}>
+            <button
+              type="button"
+              className="w-full text-left px-4 py-2.5 hover:bg-white/10 text-slate-400"
+              onClick={() => setMsgMenu(null)}
+            >
               Cancel
             </button>
           </div>
