@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import API_BASE_URL from '../config/api'
 
@@ -9,6 +9,7 @@ export default function CEOLogin() {
   const [showPass, setShowPass] = useState(false)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -17,7 +18,9 @@ export default function CEOLogin() {
     try {
       const response = await axios.post(`${API_BASE_URL}/ceo/login`, { email, password })
       localStorage.setItem('ceoAuthToken', response.data.token)
-      navigate('/ceo/dashboard')
+      const next = searchParams.get('next')
+      const safeNext = next && next.startsWith('/ceo/') ? next : '/ceo/dashboard'
+      navigate(safeNext)
     } catch (loginError) {
       setError(loginError.response?.data?.error || 'Wrong credentials! Access denied.')
     }

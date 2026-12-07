@@ -2182,9 +2182,23 @@ export default function CEODashboard() {
                   </div>
                   <div className="bg-white rounded-2xl border" style={{ borderColor: '#e2e8f0' }}>
                     <div className="px-6 py-5" style={{ borderBottom: '1px solid #e2e8f0' }}>
-                      <h3 className="font-bold text-base">Payments</h3>
-                      <p className="text-xs mt-1" style={{ color: '#94a3b8' }}>
-                        Approve pending payments to activate school plans and generate invoices.
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <h3 className="font-bold text-base">Payments</h3>
+                          <p className="text-xs mt-1" style={{ color: '#94a3b8' }}>
+                            Approve pending payments to activate school plans and generate invoices.
+                          </p>
+                        </div>
+                        <a
+                          href="/ceo/app"
+                          className="px-4 py-2 rounded-xl text-xs font-bold text-white shrink-0"
+                          style={{ background: '#dc2626' }}
+                        >
+                          Open CEO Pay App (mobile)
+                        </a>
+                      </div>
+                      <p className="text-[11px] mt-2" style={{ color: '#64748b' }}>
+                        Phone pe install: open <strong>/ceo/app</strong> → browser menu → Add to Home Screen. Alerts + screenshot approve yahin se.
                       </p>
                     </div>
                     {paymentsLoading ? (

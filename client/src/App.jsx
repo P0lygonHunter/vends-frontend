@@ -43,6 +43,7 @@ import ChartOfAccounts from './pages/ChartOfAccounts'
 // Management Pages
 import CEOLogin from './pages/CEOLogin'
 import CEODashboard from './pages/CEODashboard'
+import CEOApp from './pages/CEOApp'
 
 // SE Community — Parent & Teacher Portal
 import CommunityLogin from './pages/CommunityLogin'
@@ -137,6 +138,7 @@ function App() {
         <Route path="/ceo/login" element={<CEOLogin />} />
         <Route element={<CeoRoute />}>
         <Route path="/ceo/dashboard" element={<CEODashboard />} />
+        <Route path="/ceo/app" element={<CEOApp />} />
         </Route>
 
         {/* SE Community — Parent & Teacher Portal */}
