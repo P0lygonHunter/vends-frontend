@@ -443,10 +443,9 @@ export default function ChatWindow({
               onClick={() => {
                 const info = [
                   msgMenu.mine ? 'You' : (msgMenu.msg?.senderType || 'Sender'),
-                  msgMenu.text ? `“${String(msgMenu.text).slice(0, 80)}”` : '(media)',
+                  msgMenu.text ? ('"' + String(msgMenu.text).slice(0, 80) + '"') : '(media)',
                   msgMenu.msg?.createdAt ? new Date(msgMenu.msg.createdAt).toLocaleString() : '',
-                ].filter(Boolean).join('
-')
+                ].filter(Boolean).join('\n')
                 window.alert(info || 'Message info')
                 setMsgMenu(null)
               }}
