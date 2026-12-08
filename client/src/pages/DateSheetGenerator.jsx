@@ -341,31 +341,13 @@ export default function DateSheetGenerator() {
       alert('Load or create a date sheet with at least one subject + date, then Queue.')
       return
     }
-    const schoolId = localStorage.getItem('schoolId')
     const sheetName = String(meta.examSeries || '').trim() || 'Date Sheet'
-    const classNames = [...new Set(validRows.map((r) => String(r.className || '').trim()).filter(Boolean))]
-
-    let classPick = 'all'
-    if (classNames.length > 1) {
-      const list = classNames.map((c, i) => `${i + 1}. ${c}`).join('\n')
-      const ans = window.prompt(
-        `Which class to queue?\n0 = All classes on this sheet\n${list}\n\nEnter 0 or class number:`,
-        '0'
-      )
-      if (ans === null) return
-      const n = Number(ans)
-      if (n > 0 && classNames[n - 1]) classPick = classNames[n - 1]
-    } else if (classNames.length === 1) {
-      classPick = classNames[0]
+    const byClass = {}
+    for (const r of validRows) {
+      const cn = String(r.className || 'Class').trim() || 'Class'
+      if (!byClass[cn]) byClass[cn] = []
+      byClass[cn].push(r)
     }
-
-    const aud = window.prompt(
-      'Send audience when you Approve & send:\n1 = Parents (class students)\n2 = Teachers\n3 = Parents + Teachers\n\nEnter 1, 2, or 3:',
-      '1'
-    )
-    if (aud === null) return
-    const audience = aud.trim() === '2' ? 'teachers' : aud.trim() === '3' ? 'both' : 'parents'
-
     const lines = [
       'Assalam o alaikum,',
       '',
@@ -375,21 +357,6 @@ export default function DateSheetGenerator() {
       meta.subtitle ? `Note: ${meta.subtitle}` : '',
       '',
     ]
-    const byClass = {}
-    for (const r of validRows) {
-      const cn = String(r.className || 'Class').trim() || 'Class'
-      if (classPick !== 'all') {
-        const a = cn.toLowerCase()
-        const b = String(classPick).toLowerCase()
-        if (a !== b && !a.includes(b) && !b.includes(a)) continue
-      }
-      if (!byClass[cn]) byClass[cn] = []
-      byClass[cn].push(r)
-    }
-    if (!Object.keys(byClass).length) {
-      alert('No rows match the selected class.')
-      return
-    }
     Object.keys(byClass).forEach((cn) => {
       lines.push(`Class: ${cn}`)
       lines.push('————————')
@@ -404,145 +371,31 @@ export default function DateSheetGenerator() {
     lines.push('Please prepare according to this schedule.')
     lines.push('— School Admin (Synapse EduCore)')
     const body = lines.filter((x) => x !== undefined && x !== '').join('\n')
-    const gradeLabel = classPick === 'all' ? Object.keys(byClass).join(', ') : classPick
-    const scopeClasses = Object.keys(byClass)
-
-    const classMatchesStudent = (st) => {
-      const cname = String(st.classSectionId?.name || st.className || st.grade || '')
-        .toLowerCase()
-        .trim()
-        .replace(/\s*\([^)]*\)\s*$/, '')
-      return scopeClasses.some((cn) => {
-        const n = String(cn).toLowerCase().trim()
-        return cname === n || cname.includes(n) || n.includes(cname) || cname.split(' - ')[0] === n.split(' - ')[0]
-      })
-    }
+    const classNames = Object.keys(byClass)
+    const gradeLabel = classNames.join(', ')
 
     try {
-      let queued = 0
-      let skipped = 0
-      const seenParents = new Set()
-
-      if (audience === 'parents' || audience === 'both') {
-        const [contacts, students] = await Promise.all([
-          fetchParentContacts(),
-          fetchStudents(schoolId),
-        ])
-        const targets = (students || []).filter(classMatchesStudent)
-        for (const st of targets) {
-          const contact = matchParentContact(contacts, {
-            studentId: st._id,
-            phones: phonesFromStudent(st),
-          })
-          if (!contact) {
-            skipped += 1
-            continue
-          }
-          const pid = String(contact.participantId || contact._id || '')
-          if (!pid || seenParents.has(pid)) continue
-          seenParents.add(pid)
-          await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
-            type: 'date_sheet',
-            body,
-            studentId: st._id,
-            studentName: st.name || '',
-            grade: st.classSectionId?.name || gradeLabel,
-            parentId: pid,
-            parentName: contact.name || '',
-            parentPhone: contact.phone || '',
-            groupKey: `date_sheet:${sheetName}:${pid}`,
-            meta: {
-              sheetName,
-              classScope: classPick,
-              classNames: scopeClasses,
-              audience: 'parents',
-              fanOut: false,
-              rollNumber: st.rollNumber || '',
-            },
-          })
-          queued += 1
-        }
-      }
-
-      if (audience === 'teachers' || audience === 'both') {
-        let tList = []
-        try {
-          const { data: tContacts } = await axios.get(`${API_BASE_URL}/community/contacts`, {
-            params: { type: 'teacher' },
-          })
-          tList = Array.isArray(tContacts) ? tContacts : tContacts?.contacts || []
-        } catch (_) {}
-        if (!tList.length) {
-          try {
-            const { data: roster } = await axios.get(`${API_BASE_URL}/teachers/${schoolId}`)
-            const teachers = Array.isArray(roster) ? roster : roster?.teachers || []
-            tList = teachers.map((tt) => ({
-              participantType: 'teacher',
-              participantId: tt._id,
-              name: tt.name,
-              phone: tt.phone,
-            }))
-          } catch (_) {}
-        }
-        for (const contact of tList) {
-          const pid = String(contact.participantId || contact._id || '')
-          if (!pid || seenParents.has(`t:${pid}`)) continue
-          seenParents.add(`t:${pid}`)
-          await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
-            type: 'date_sheet',
-            body,
-            studentId: null,
-            studentName: contact.name || 'Teacher',
-            grade: gradeLabel,
-            parentId: pid,
-            parentName: contact.name || 'Teacher',
-            parentPhone: contact.phone || '',
-            groupKey: `date_sheet_teacher:${sheetName}:${pid}`,
-            meta: {
-              sheetName,
-              classScope: classPick,
-              classNames: scopeClasses,
-              audience: 'teacher',
-              fanOut: false,
-            },
-          })
-          queued += 1
-        }
-      }
-
-      if (queued === 0) {
-        // Still leave one draft so admin can see content + know matching failed
-        await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
-          type: 'date_sheet',
-          body,
-          studentId: null,
-          studentName: gradeLabel,
-          grade: gradeLabel,
-          parentId: null,
-          parentName: '',
-          parentPhone: '',
-          groupKey: `date_sheet:${sheetName}:${gradeLabel}:${Date.now()}`,
-          meta: {
-            sheetName,
-            classScope: classPick,
-            classNames: scopeClasses,
-            audience,
-            fanOut: true,
-            matchHint: 'No SE parent/teacher matched — register parent with student phone + roll, then Approve may still fan-out.',
-          },
-        })
-        alert(
-          `Date sheet queued, but no linked SE parent/teacher was found for class: ${gradeLabel}.\n` +
-            `Skipped students without SE link: ${skipped}.\n\n` +
-            `Register parent in SE Community with the same phone as on the student record (e.g. UMER FAROOQ +923112233440), then Approve & send — or Queue again after linking.`
-        )
-        return
-      }
-
+      await axios.post(`${API_BASE_URL}/ai/actions/queue`, {
+        type: 'date_sheet',
+        body,
+        studentId: null,
+        studentName: sheetName,
+        grade: gradeLabel,
+        parentId: null,
+        parentName: '',
+        parentPhone: '',
+        groupKey: `date_sheet:${sheetName}:${Date.now()}`,
+        meta: {
+          sheetName,
+          classNames,
+          fanOut: true,
+          needsRecipientPick: true,
+        },
+      })
       alert(
-        `Date sheet queued: ${queued} draft(s) in AI Actions → Pending` +
-          (skipped ? `\nStudents without SE parent link: ${skipped}` : '') +
-          `\nClass: ${gradeLabel}\nAudience: ${audience}\n\nOpen AI Actions → each row shows the parent/teacher → Approve & send.`
+        `Date sheet draft queued in AI Actions → Date Sheets (Pending).\n\n` +
+          `Exam: ${sheetName}\nClasses on sheet: ${gradeLabel}\n\n` +
+          `Open AI Actions → Date Sheets → choose classes / teachers (SE counts shown) → Send.`
       )
     } catch (err) {
       alert(err.response?.data?.error || err.message || 'Could not queue date sheet.')

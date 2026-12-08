@@ -60,6 +60,9 @@ export default function AIActions() {
   const [dsPreviewId, setDsPreviewId] = useState(null)
   const [dsAudience, setDsAudience] = useState('parents') // parents | teachers | both
   const [dsClassFilter, setDsClassFilter] = useState('all')
+  /** Date sheet recipient picker (classes + teachers + SE counts) */
+  const [dsPick, setDsPick] = useState(null) // { action, loading, classRows, teacherRows, sending, result }
+
   const focusHint =
     focus === 'fee'
       ? 'Opened from Insights: Generate (templates) for fee reminders, then Approve & send.'
@@ -630,6 +633,190 @@ export default function AIActions() {
     return { ok: true, how: 'resolved' }
   }
 
+
+  const classNameKey = (s) =>
+    String(s.classSectionId?.name || s.className || s.grade || '')
+      .trim()
+      .replace(/\s*\([^)]*\)\s*$/, '')
+
+  const openDateSheetPicker = async (action) => {
+    setDsPick({ action, loading: true, classRows: [], teacherRows: [], sending: false, result: null })
+    const schoolId = localStorage.getItem('schoolId')
+    const meta = action.meta || {}
+    const sheetClasses = Array.isArray(meta.classNames)
+      ? meta.classNames.map(String)
+      : String(action.grade || '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean)
+    try {
+      const [contacts, students, tContactsRes] = await Promise.all([
+        fetchParentContacts(),
+        fetchStudents(schoolId),
+        axios.get(`${API_BASE_URL}/community/contacts`, { params: { type: 'teacher' } }).catch(() => ({ data: [] })),
+      ])
+      const tContacts = Array.isArray(tContactsRes.data)
+        ? tContactsRes.data
+        : tContactsRes.data?.contacts || []
+
+      // Build class rows from sheet classes (or from students if empty)
+      const names = sheetClasses.length
+        ? sheetClasses
+        : [...new Set((students || []).map(classNameKey).filter(Boolean))]
+      const classRows = names.map((name) => {
+        const n = name.toLowerCase()
+        const inClass = (students || []).filter((s) => {
+          const c = classNameKey(s).toLowerCase()
+          return c === n || c.includes(n) || n.includes(c)
+        })
+        let seLinked = 0
+        const linkedParentIds = new Set()
+        for (const st of inClass) {
+          const contact = matchParentContact(contacts, {
+            studentId: st._id,
+            phones: phonesFromStudent(st),
+          })
+          if (contact) {
+            seLinked += 1
+            const pid = String(contact.participantId || contact._id || '')
+            if (pid) linkedParentIds.add(pid)
+          }
+        }
+        return {
+          name,
+          totalStudents: inClass.length,
+          seLinkedStudents: seLinked,
+          uniqueParents: linkedParentIds.size,
+          selected: true,
+        }
+      })
+
+      let teacherRows = tContacts.map((c) => ({
+        id: String(c.participantId || c._id || ''),
+        name: c.name || 'Teacher',
+        phone: c.phone || '',
+        selected: true,
+      }))
+      if (!teacherRows.length && Array.isArray(teachers) && teachers.length) {
+        teacherRows = teachers.map((tt) => ({
+          id: String(tt._id),
+          name: tt.name || 'Teacher',
+          phone: tt.phone || '',
+          selected: true,
+        }))
+      }
+
+      setDsPick({
+        action,
+        loading: false,
+        classRows,
+        teacherRows,
+        sending: false,
+        result: null,
+      })
+    } catch (err) {
+      setDsPick(null)
+      setMsg(err.response?.data?.error || err.message || 'Could not load recipients')
+    }
+  }
+
+  const sendDateSheetFromPicker = async () => {
+    if (!dsPick?.action) return
+    const action = dsPick.action
+    const text = String(action.body || '').trim()
+    if (!text) {
+      setMsg('Draft has no message text')
+      return
+    }
+    const selectedClasses = (dsPick.classRows || []).filter((r) => r.selected).map((r) => r.name)
+    const selectedTeachers = (dsPick.teacherRows || []).filter((r) => r.selected && r.id)
+    if (!selectedClasses.length && !selectedTeachers.length) {
+      setMsg('Select at least one class or teacher.')
+      return
+    }
+    setDsPick((p) => (p ? { ...p, sending: true, result: null } : p))
+    const schoolId = localStorage.getItem('schoolId')
+    let parentSent = 0
+    let parentFail = 0
+    let parentNoSe = 0
+    let teacherSent = 0
+    let teacherFail = 0
+    const seen = new Set()
+
+    try {
+      if (selectedClasses.length) {
+        const [contacts, students] = await Promise.all([fetchParentContacts(), fetchStudents(schoolId)])
+        const targets = (students || []).filter((s) => {
+          const c = classNameKey(s).toLowerCase()
+          return selectedClasses.some((cn) => {
+            const n = String(cn).toLowerCase()
+            return c === n || c.includes(n) || n.includes(c)
+          })
+        })
+        for (const st of targets) {
+          const contact = matchParentContact(contacts, {
+            studentId: st._id,
+            phones: phonesFromStudent(st),
+          })
+          if (!contact) {
+            parentNoSe += 1
+            continue
+          }
+          const pid = String(contact.participantId || contact._id || '')
+          if (pid && seen.has(pid)) continue
+          if (pid) seen.add(pid)
+          try {
+            await sendToParentContact(contact, text)
+            parentSent += 1
+          } catch {
+            parentFail += 1
+          }
+        }
+      }
+
+      for (const t of selectedTeachers) {
+        if (seen.has(`t:${t.id}`)) continue
+        seen.add(`t:${t.id}`)
+        try {
+          await sendToParentContact(
+            {
+              participantId: t.id,
+              participantType: 'teacher',
+              name: t.name,
+              phone: t.phone,
+            },
+            text
+          )
+          teacherSent += 1
+        } catch {
+          teacherFail += 1
+        }
+      }
+
+      const totalSent = parentSent + teacherSent
+      if (totalSent > 0) {
+        await markActionSent(action, {})
+      }
+
+      const result = {
+        parentSent,
+        parentFail,
+        parentNoSe,
+        teacherSent,
+        teacherFail,
+        totalSent,
+      }
+      setDsPick((p) => (p ? { ...p, sending: false, result } : p))
+      setMsg(
+        `Date sheet sent: ${totalSent} chat(s). Parents OK ${parentSent}, no SE link ${parentNoSe}, failed ${parentFail}. Teachers OK ${teacherSent}, failed ${teacherFail}.`
+      )
+      await load()
+    } catch (err) {
+      setDsPick((p) => (p ? { ...p, sending: false } : p))
+      setMsg(err.message || 'Send failed')
+    }
+  }
+
   const approve = async (id) => {
     setBusy(true)
     setMsg('')
@@ -941,7 +1128,7 @@ export default function AIActions() {
         {usage && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Generates today (all 4 buttons)</div><div className="font-bold">{usage.generates}/{usage.generateLimit}</div></div>
-            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Token budget (AI Polish / Ask AI)</div><div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div></div>
+            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Token budget (AI Polish / Ask AI / Insights — not the 4 Generate buttons)</div><div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div></div>
             <div className="rounded-xl p-3 bg-white border md:col-span-2 text-sm space-y-2">
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.autoApproveTemplates} onChange={(e) => saveSettings({ autoApproveTemplates: e.target.checked })} /> Auto-approve templates only (no AI)</label>
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.dailyAbsenceEnabled} onChange={(e) => saveSettings({ dailyAbsenceEnabled: e.target.checked })} /> Daily absence drafts enabled (schedule hour)</label>
@@ -1050,8 +1237,8 @@ export default function AIActions() {
                           ? ` → ${a.parentName}`
                           : a.type === 'event_notice'
                             ? ''
-                            : a.type === 'date_sheet' && (a.meta?.fanOut || !a.parentId)
-                              ? ` → Class parents/teachers on Approve`
+                            : a.type === 'date_sheet' && (a.meta?.fanOut || a.meta?.needsRecipientPick || !a.parentId)
+                              ? ` → Select classes / teachers to send`
                               : ' → No parent linked'}
                       {a.parentPhone ? ` (${a.parentPhone})` : ''}</div>
                       {editId === a._id ? <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={3} className="w-full mt-2 p-2 rounded-xl border text-sm" /> : <p className="text-sm mt-1 whitespace-pre-wrap" style={{ color: '#334155' }}>{a.body}</p>}
@@ -1079,7 +1266,13 @@ export default function AIActions() {
                         {a.status === 'pending' && (
                           <button type="button" disabled={busy} onClick={() => polishOne(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-50" style={{ background: '#db2777' }}>AI Polish</button>
                         )}
-                        <button type="button" disabled={busy} onClick={() => approve(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#059669' }}>Approve & send</button>
+                        <button type="button" disabled={busy} onClick={() => {
+                          if (a.type === 'date_sheet' && (!a.parentId || a.meta?.needsRecipientPick || a.meta?.fanOut)) {
+                            openDateSheetPicker(a)
+                          } else {
+                            approve(a._id)
+                          }
+                        }} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#059669' }}>{a.type === 'date_sheet' && (!a.parentId || a.meta?.fanOut) ? 'Select & send' : 'Approve & send'}</button>
                         <button type="button" disabled={busy} onClick={() => reject(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#fef2f2', color: '#b91c1c' }}>Reject</button>
                       </div>
                     )}
@@ -1089,6 +1282,138 @@ export default function AIActions() {
             )}
         </div>
       </div>
-    </PageLayout>
+    
+      {dsPick && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
+          <div className="bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-xl p-5">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Send date sheet</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  {dsPick.action?.meta?.sheetName || dsPick.action?.studentName || 'Date sheet'} — pick classes and/or teachers. Counts show students with an SE Community parent link.
+                </p>
+              </div>
+              <button type="button" className="text-slate-400 text-sm" onClick={() => !dsPick.sending && setDsPick(null)}>Close</button>
+            </div>
+
+            {dsPick.loading ? (
+              <p className="text-sm text-slate-400 py-8 text-center">Loading recipients…</p>
+            ) : (
+              <>
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xs font-bold uppercase text-slate-500">Classes</div>
+                    <div className="flex gap-2 text-xs">
+                      <button type="button" className="underline text-sky-600" onClick={() => setDsPick((p) => p && ({ ...p, classRows: p.classRows.map((r) => ({ ...r, selected: true })) }))}>Select all</button>
+                      <button type="button" className="underline text-slate-500" onClick={() => setDsPick((p) => p && ({ ...p, classRows: p.classRows.map((r) => ({ ...r, selected: false })) }))}>Clear</button>
+                    </div>
+                  </div>
+                  {!dsPick.classRows?.length ? (
+                    <p className="text-sm text-slate-400">No classes on this sheet.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {dsPick.classRows.map((row) => (
+                        <li key={row.name} className="flex items-start gap-2 rounded-xl border px-3 py-2" style={{ borderColor: '#e2e8f0' }}>
+                          <input
+                            type="checkbox"
+                            className="mt-1"
+                            checked={!!row.selected}
+                            onChange={(e) =>
+                              setDsPick((p) =>
+                                p && {
+                                  ...p,
+                                  classRows: p.classRows.map((r) =>
+                                    r.name === row.name ? { ...r, selected: e.target.checked } : r
+                                  ),
+                                }
+                              )
+                            }
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-semibold text-slate-800">{row.name}</div>
+                            <div className="text-xs text-slate-500">
+                              Students: {row.totalStudents} · SE parent linked: {row.seLinkedStudents}
+                              {row.uniqueParents ? ` · unique parents: ${row.uniqueParents}` : ''}
+                            </div>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xs font-bold uppercase text-slate-500">Teachers</div>
+                    <div className="flex gap-2 text-xs">
+                      <button type="button" className="underline text-sky-600" onClick={() => setDsPick((p) => p && ({ ...p, teacherRows: p.teacherRows.map((r) => ({ ...r, selected: true })) }))}>Select all</button>
+                      <button type="button" className="underline text-slate-500" onClick={() => setDsPick((p) => p && ({ ...p, teacherRows: p.teacherRows.map((r) => ({ ...r, selected: false })) }))}>Clear</button>
+                    </div>
+                  </div>
+                  {!dsPick.teacherRows?.length ? (
+                    <p className="text-sm text-slate-400">No teachers in SE Community contacts yet.</p>
+                  ) : (
+                    <ul className="space-y-2 max-h-40 overflow-y-auto">
+                      {dsPick.teacherRows.map((row) => (
+                        <li key={row.id} className="flex items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: '#e2e8f0' }}>
+                          <input
+                            type="checkbox"
+                            checked={!!row.selected}
+                            onChange={(e) =>
+                              setDsPick((p) =>
+                                p && {
+                                  ...p,
+                                  teacherRows: p.teacherRows.map((r) =>
+                                    r.id === row.id ? { ...r, selected: e.target.checked } : r
+                                  ),
+                                }
+                              )
+                            }
+                          />
+                          <div className="text-sm font-semibold text-slate-800">{row.name}</div>
+                          {row.phone ? <div className="text-xs text-slate-400 ml-auto">{row.phone}</div> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {dsPick.result && (
+                  <div className="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                    Sent to <strong>{dsPick.result.totalSent}</strong> chat(s).<br />
+                    Parents: {dsPick.result.parentSent} sent, {dsPick.result.parentNoSe} no SE link, {dsPick.result.parentFail} failed.<br />
+                    Teachers: {dsPick.result.teacherSent} sent, {dsPick.result.teacherFail} failed.
+                  </div>
+                )}
+
+                <div className="flex gap-2 justify-end">
+                  <button
+                    type="button"
+                    disabled={dsPick.sending}
+                    onClick={() => setDsPick(null)}
+                    className="px-4 py-2 rounded-xl text-sm font-bold border"
+                    style={{ borderColor: '#e2e8f0' }}
+                  >
+                    {dsPick.result ? 'Close' : 'Cancel'}
+                  </button>
+                  {!dsPick.result && (
+                    <button
+                      type="button"
+                      disabled={dsPick.sending}
+                      onClick={sendDateSheetFromPicker}
+                      className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50"
+                      style={{ background: '#059669' }}
+                    >
+                      {dsPick.sending ? 'Sending…' : 'Send to selected'}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+</PageLayout>
   )
 }
