@@ -256,9 +256,41 @@ const sendResultToParent = async () => {
         .template-thumb.active { border-color: #0284c7; background: #e0f2fe; box-shadow: 0 0 0 2px #0284c7; }
         @media print {
           @page { size: A4 portrait; margin: 10mm; }
-          html, body, #root, .app-container, .main-workspace, .grid-container { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: #ffffff !important; overflow: visible !important; }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          html, body, #root, .app-container, .main-workspace, .grid-container {
+            display: block !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+          }
+          body, .app-container, .main-workspace { background: #ffffff !important; }
           .no-print { display: none !important; }
-          .printable-card-area { display: block !important; width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; border: none !important; box-shadow: none !important; }
+          .printable-card-area {
+            display: block !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 12px !important;
+            border: none !important;
+            box-shadow: none !important;
+            background: #ffffff !important;
+          }
+          .printable-card-area * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            color-adjust: exact !important;
+          }
+          /* Keep template header/table fills visible in print */
+          .printable-card-area table thead tr,
+          .printable-card-area [style*="background"] {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
         }
       `}</style>
       <div className="no-print"><Sidebar /></div>
