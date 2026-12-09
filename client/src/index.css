@@ -10,7 +10,8 @@
 
 body {
   font-family: 'DM Sans', sans-serif;
-  background: #f8fafc;
+  background: var(--app-bg, #f7f3eb);
+  color: var(--app-text, #1c1917);
 }
 
 /* Desktop school panel: fixed sidebar offset */
@@ -23,8 +24,10 @@ body {
   margin-left: var(--sidebar-w, 260px);
   min-width: 0;
   box-sizing: border-box;
-  /* When grace strip is visible, push content so tabs/alerts are not covered */
   padding-top: var(--grace-banner-h, 0px);
+  background: var(--app-bg, #f7f3eb);
+  color: var(--app-text, #1c1917);
+  min-height: 100vh;
 }
 
 @media (max-width: 767px) {
@@ -36,21 +39,55 @@ body {
   }
 }
 
-/* Phase R3 — soft brand polish */
-:root {
+/* Brand + cream default scheme (warm workspace) */
+:root,
+html[data-scheme="cream"],
+html.scheme-cream {
+  --brand: #0284c7;
+  --brand-dark: #0369a1;
+  --brand-deep: #0c4a6e;
+  --brand-soft: #e0f2fe;
+  --brand-softer: #f0f9ff;
+  --surface: #fffcf7;
+  --page: #f7f3eb;
+  --app-bg: #f7f3eb;
+  --app-card: #fffcf7;
+  --app-card-2: #f5f0e8;
+  --app-text: #1c1917;
+  --app-muted: #78716c;
+  --app-border: #e7e5e4;
+  --app-header: #fffcf7;
+  --app-input-bg: #ffffff;
+  --app-chip-bg: #f5f0e8;
+  color-scheme: light;
+}
+
+/* Soft blue scheme */
+html[data-scheme="sky"],
+html.scheme-sky {
   --brand: #0284c7;
   --brand-dark: #0369a1;
   --brand-deep: #0c4a6e;
   --brand-soft: #e0f2fe;
   --brand-softer: #f0f9ff;
   --surface: #ffffff;
-  --page: #f8fafc;
+  --page: #eef6fb;
+  --app-bg: #eef6fb;
+  --app-card: #ffffff;
+  --app-card-2: #f0f9ff;
+  --app-text: #0f172a;
+  --app-muted: #64748b;
+  --app-border: #dbeafe;
+  --app-header: #ffffff;
+  --app-input-bg: #ffffff;
+  --app-chip-bg: #e0f2fe;
+  color-scheme: light;
 }
 
 /* Soft elevated cards */
 .brand-card {
-  background: var(--surface);
-  border: 1px solid #e2e8f0;
+  background: var(--app-card);
+  border: 1px solid var(--app-border);
   border-radius: 16px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(2, 132, 199, 0.06);
 }
@@ -59,7 +96,6 @@ body {
   box-shadow: 0 2px 4px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(2, 132, 199, 0.10);
 }
 
-/* Primary button soft glow */
 .brand-btn {
   background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
   color: #fff;
@@ -74,14 +110,12 @@ body {
   transform: translateY(-1px);
 }
 
-/* Soft focus ring */
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: #38bdf8 !important;
   box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2);
 }
 
-/* Soft page chips / badges */
 .brand-chip {
   background: var(--brand-soft);
   color: var(--brand-deep);
@@ -92,218 +126,51 @@ input:focus, select:focus, textarea:focus {
   padding: 4px 10px;
 }
 
-/* Sticky page headers sit under the grace strip when it is visible */
 .app-main > header,
 .app-main .sticky-topbar {
   top: var(--grace-banner-h, 0px) !important;
 }
 
-/* Hide number input spinners (marks fields) */
-input[type=number]::-webkit-outer-spin-button,
-input[type=number]::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
+/* Map common white surfaces to scheme cards (keep text dark) */
+.bg-white {
+  background-color: var(--app-card) !important;
+  color: var(--app-text);
 }
-input[type=number] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-
-
-/* APP THEME VARS */
-:root {
-  --app-bg: #f8fafc;
-  --app-card: #ffffff;
-  --app-text: #0f172a;
-  --app-muted: #64748b;
-  --app-border: #e2e8f0;
-  --app-chip-bg: #f1f5f9;
-  --app-header: #ffffff;
-  --app-input-bg: #ffffff;
+.bg-slate-50,
+.bg-slate-100,
+.bg-gray-50 {
+  background-color: var(--app-card-2) !important;
 }
 
-/* ========== Dark mode (Vercel / modern SaaS style) ========== */
+/* Never force light text — remove dark-mode class if leftover */
 html.dark {
-  --app-bg: #0a0a0b;
-  --app-card: #18181b;
-  --app-card-2: #27272a;
-  --app-text: #fafafa;
-  --app-muted: #a1a1aa;
-  --app-border: #3f3f46;
-  --app-chip-bg: #27272a;
-  --app-header: #09090b;
-  --app-input-bg: #09090b;
-  --app-hover: #27272a;
-  color-scheme: dark;
+  color-scheme: light;
 }
-
-html.dark body {
+html.dark body,
+html.dark .app-main {
   background: var(--app-bg) !important;
   color: var(--app-text) !important;
 }
-
-html.dark .app-main,
-html.dark .main-workspace {
-  background: var(--app-bg) !important;
-  color: var(--app-text);
+/* Neutralize previous dark overrides so leftover .dark class cannot wash out text */
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-black {
+  color: #1c1917 !important;
 }
-
-/* Surfaces */
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #57534e !important;
+}
 html.dark .bg-white {
   background-color: var(--app-card) !important;
   color: var(--app-text) !important;
 }
-html.dark .bg-slate-50,
-html.dark .bg-slate-100,
-html.dark .bg-gray-50,
-html.dark .bg-gray-100,
-html.dark .bg-zinc-50,
-html.dark .hover\:bg-sky-50:hover,
-html.dark .hover\:bg-slate-50:hover,
-html.dark .hover\:bg-gray-50:hover {
-  background-color: var(--app-card-2) !important;
-}
-
-html.dark .bg-slate-200,
-html.dark .bg-gray-200 {
-  background-color: #3f3f46 !important;
-}
-
-/* Text — high contrast */
-html.dark .text-slate-900,
-html.dark .text-slate-800,
-html.dark .text-slate-700,
-html.dark .text-gray-900,
-html.dark .text-gray-800,
-html.dark .text-gray-700,
-html.dark .text-black {
-  color: #fafafa !important;
-}
-html.dark .text-slate-600,
-html.dark .text-slate-500,
-html.dark .text-gray-600,
-html.dark .text-gray-500 {
-  color: #d4d4d8 !important;
-}
-html.dark .text-slate-400,
-html.dark .text-gray-400 {
-  color: #a1a1aa !important;
-}
-html.dark .text-slate-300 {
-  color: #d4d4d8 !important;
-}
-
-/* Borders */
-html.dark .border,
-html.dark .border-2,
-html.dark .border-b,
-html.dark .border-t,
-html.dark .border-r,
-html.dark .border-l,
-html.dark .divide-y > :not([hidden]) ~ :not([hidden]) {
-  border-color: var(--app-border) !important;
-}
-
-html.dark .shadow-sm,
-html.dark .shadow,
-html.dark .shadow-md,
-html.dark .shadow-lg,
-html.dark .shadow-xl {
-  box-shadow: 0 1px 3px rgba(0,0,0,0.5) !important;
-}
-
-/* Form controls */
 html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark textarea,
 html.dark select {
-  background-color: var(--app-input-bg) !important;
-  color: var(--app-text) !important;
+  background-color: #ffffff !important;
+  color: #1c1917 !important;
   border-color: var(--app-border) !important;
-}
-html.dark input::placeholder,
-html.dark textarea::placeholder {
-  color: #71717a !important;
-}
-html.dark option {
-  background-color: #18181b;
-  color: #fafafa;
-}
-
-/* Headers / top bars */
-html.dark .sticky-topbar,
-html.dark header {
-  background: var(--app-header) !important;
-  border-color: var(--app-border) !important;
-  color: var(--app-text) !important;
-}
-
-/* Light buttons that become unreadable */
-html.dark button.bg-white,
-html.dark .bg-white > button:not([style*="background"]) {
-  color: var(--app-text);
-}
-
-/* Tables */
-html.dark table thead {
-  background-color: #27272a !important;
-  color: #e4e4e7 !important;
-}
-html.dark table tbody tr {
-  border-color: var(--app-border) !important;
-}
-html.dark table tbody tr:hover {
-  background-color: rgba(255,255,255,0.03) !important;
-}
-
-/* Soft status chips that stay pastel on dark — lift contrast via filter on common wrappers */
-html.dark .bg-emerald-50,
-html.dark .bg-green-50 {
-  background-color: rgba(16, 185, 129, 0.12) !important;
-  color: #6ee7b7 !important;
-}
-html.dark .bg-red-50,
-html.dark .bg-rose-50 {
-  background-color: rgba(244, 63, 94, 0.12) !important;
-  color: #fda4af !important;
-}
-html.dark .bg-amber-50,
-html.dark .bg-orange-50,
-html.dark .bg-yellow-50 {
-  background-color: rgba(245, 158, 11, 0.12) !important;
-  color: #fcd34d !important;
-}
-html.dark .bg-sky-50,
-html.dark .bg-blue-50 {
-  background-color: rgba(14, 165, 233, 0.12) !important;
-  color: #7dd3fc !important;
-}
-html.dark .text-emerald-700,
-html.dark .text-emerald-800,
-html.dark .text-emerald-900 {
-  color: #6ee7b7 !important;
-}
-html.dark .text-red-600,
-html.dark .text-red-700,
-html.dark .text-rose-600 {
-  color: #fb7185 !important;
-}
-html.dark .text-amber-800,
-html.dark .text-amber-900 {
-  color: #fcd34d !important;
-}
-html.dark .text-sky-700,
-html.dark .text-sky-800,
-html.dark .text-blue-700 {
-  color: #7dd3fc !important;
-}
-
-/* Scrollbars */
-html.dark * {
-  scrollbar-color: #3f3f46 #18181b;
-}
-
-/* CEO panel: keep navy cards readable when global dark is on */
-html.dark .ceo-shell,
-html.dark [data-ceo-panel] {
-  color: #e2e8f0;
 }

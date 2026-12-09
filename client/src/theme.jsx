@@ -1,70 +1,55 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
-const STORAGE_KEY = 'synapseTheme' // light | dark | system
+/** Appearance schemes — both are light. No dark mode. */
+const STORAGE_KEY = 'synapseScheme' // cream | sky
+const LEGACY_KEY = 'synapseTheme'
 
 const ThemeContext = createContext({
-  preference: 'system',
-  resolved: 'light',
-  setPreference: () => {},
+  scheme: 'cream',
+  setScheme: () => {},
 })
 
-function getSystemDark() {
-  if (typeof window === 'undefined' || !window.matchMedia) return false
-  return window.matchMedia('(prefers-color-scheme: dark)').matches
+function normalizeScheme(v) {
+  if (v === 'sky' || v === 'blue' || v === 'light-blue') return 'sky'
+  if (v === 'cream' || v === 'warm' || v === 'light') return 'cream'
+  return 'cream'
 }
 
-function resolve(preference) {
-  if (preference === 'dark') return 'dark'
-  if (preference === 'light') return 'light'
-  return getSystemDark() ? 'dark' : 'light'
-}
-
-function applyDom(resolved) {
+function applyDom(scheme) {
   const root = document.documentElement
-  root.dataset.theme = resolved
-  if (resolved === 'dark') root.classList.add('dark')
-  else root.classList.remove('dark')
-  // Theme color for mobile chrome
+  const s = normalizeScheme(scheme)
+  root.dataset.scheme = s
+  root.classList.remove('dark')
+  root.classList.remove('scheme-cream', 'scheme-sky')
+  root.classList.add(s === 'sky' ? 'scheme-sky' : 'scheme-cream')
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#0284c7')
+  if (meta) meta.setAttribute('content', s === 'sky' ? '#e0f2fe' : '#f7f3eb')
 }
 
 export function ThemeProvider({ children }) {
-  const [preference, setPreferenceState] = useState(() => {
+  const [scheme, setSchemeState] = useState(() => {
     try {
       const v = localStorage.getItem(STORAGE_KEY)
-      if (v === 'light' || v === 'dark' || v === 'system') return v
+      if (v) return normalizeScheme(v)
+      const legacy = localStorage.getItem(LEGACY_KEY)
+      if (legacy) return normalizeScheme(legacy === 'dark' || legacy === 'system' ? 'cream' : legacy)
     } catch { /* */ }
-    return 'system'
+    return 'cream'
   })
 
-  const resolved = useMemo(() => resolve(preference), [preference])
-
   useEffect(() => {
-    applyDom(resolved)
-  }, [resolved])
-
-  useEffect(() => {
-    if (preference !== 'system' || !window.matchMedia) return undefined
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = () => applyDom(resolve('system'))
-    mq.addEventListener?.('change', onChange)
-    return () => mq.removeEventListener?.('change', onChange)
-  }, [preference])
-
-  const setPreference = useCallback((next) => {
-    const v = next === 'dark' || next === 'light' || next === 'system' ? next : 'system'
-    setPreferenceState(v)
+    applyDom(scheme)
     try {
-      localStorage.setItem(STORAGE_KEY, v)
+      localStorage.setItem(STORAGE_KEY, scheme)
+      localStorage.removeItem(LEGACY_KEY)
     } catch { /* */ }
+  }, [scheme])
+
+  const setScheme = useCallback((next) => {
+    setSchemeState(normalizeScheme(next))
   }, [])
 
-  const value = useMemo(
-    () => ({ preference, resolved, setPreference }),
-    [preference, resolved, setPreference]
-  )
-
+  const value = useMemo(() => ({ scheme, setScheme }), [scheme, setScheme])
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
 
@@ -72,52 +57,66 @@ export function useTheme() {
   return useContext(ThemeContext)
 }
 
-/** Shared appearance control UI */
+/** Cream (default) or Soft Blue — Settings + CEO */
 export function ThemeAppearanceCard({ compact = false }) {
-  const { preference, setPreference, resolved } = useTheme()
+  const { scheme, setScheme } = useTheme()
   const options = [
-    { id: 'light', label: 'Light' },
-    { id: 'dark', label: 'Dark' },
-    { id: 'system', label: 'System' },
+    {
+      id: 'cream',
+      label: 'Cream',
+      desc: 'Warm beige workspace (default)',
+      swatch: '#f7f3eb',
+      accent: '#d6d3d1',
+    },
+    {
+      id: 'sky',
+      label: 'Soft Blue',
+      desc: 'Cool light-blue workspace',
+      swatch: '#eef6fb',
+      accent: '#bae6fd',
+    },
   ]
+
   return (
     <div
-      className={compact ? '' : 'rounded-2xl border p-6'}
-      style={
-        compact
-          ? undefined
-          : {
-              borderColor: 'var(--app-border)',
-              background: 'var(--app-card)',
-            }
-      }
+      className={compact ? 'rounded-xl border p-3' : 'rounded-2xl border p-5'}
+      style={{ borderColor: 'var(--app-border)', background: 'var(--app-card)' }}
     >
-      {!compact && (
-        <>
-          <h3 className="font-bold text-base mb-1" style={{ color: 'var(--app-text)' }}>
-            Appearance
-          </h3>
-          <p className="text-xs mb-4" style={{ color: 'var(--app-muted)' }}>
-            Choose Light, Dark, or match your device (System). Current: <strong>{resolved}</strong>
-          </p>
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => setPreference(o.id)}
-            className="px-4 py-2 rounded-xl text-xs font-bold"
-            style={{
-              background: preference === o.id ? '#0284c7' : 'var(--app-chip-bg)',
-              color: preference === o.id ? '#fff' : 'var(--app-text)',
-              border: `1px solid ${preference === o.id ? '#0284c7' : 'var(--app-border)'}`,
-            }}
-          >
-            {o.label}
-          </button>
-        ))}
+      <h3 className="font-bold text-sm mb-1" style={{ color: 'var(--app-text)' }}>
+        Appearance
+      </h3>
+      <p className="text-xs mb-4" style={{ color: 'var(--app-muted)' }}>
+        Choose workspace colour. Both keep text dark and readable — no dark mode.
+      </p>
+      <div className={`grid gap-3 ${compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2'}`}>
+        {options.map((o) => {
+          const active = scheme === o.id
+          return (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => setScheme(o.id)}
+              className="text-left rounded-xl border-2 p-3 transition"
+              style={{
+                borderColor: active ? '#0284c7' : 'var(--app-border)',
+                background: o.swatch,
+                boxShadow: active ? '0 0 0 2px rgba(2,132,199,0.25)' : 'none',
+              }}
+            >
+              <div
+                className="h-10 rounded-lg mb-2 border"
+                style={{ background: o.swatch, borderColor: o.accent }}
+              />
+              <div className="font-bold text-sm" style={{ color: '#1c1917' }}>
+                {o.label}
+                {active ? ' · Active' : ''}
+              </div>
+              <div className="text-[11px] mt-0.5" style={{ color: '#57534e' }}>
+                {o.desc}
+              </div>
+            </button>
+          )
+        })}
       </div>
     </div>
   )

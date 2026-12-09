@@ -3267,6 +3267,10 @@ Promo label</label>
 
               {activePage === 'security' && (
                 <div className="max-w-xl">
+                <div className="mb-6">
+                  <ThemeAppearanceCard />
+                </div>
+
                   <div
                     className="bg-white rounded-2xl border p-8 mb-6"
                     style={{ borderColor: '#e2e8f0' }}
