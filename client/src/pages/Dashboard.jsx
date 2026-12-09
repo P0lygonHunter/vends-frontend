@@ -146,10 +146,10 @@ export default function Dashboard() {
 
       <div className="app-main flex flex-col min-w-0" style={{flex:1}}>
         {/* Topbar */}
-        <div className="flex items-center gap-4 px-4 sm:px-8 bg-white sticky-topbar" style={{height:'68px', borderBottom:'1px solid #e2e8f0', position:'sticky', top:0, zIndex:50}}>
+        <div className="flex items-center gap-4 px-4 sm:px-8 sticky-topbar" style={{height:'68px', borderBottom:'1px solid var(--app-border)', background:'var(--app-header)', position:'sticky', top:0, zIndex:50, color:'var(--app-text)'}}>
           <h2 className="flex-1 font-bold text-xl" style={{fontFamily:'Syne,sans-serif'}}>Dashboard</h2>
           <div className="flex items-center gap-3 px-4 py-2 rounded-xl"
-            style={{background:'#f1f5f9', border:'1.5px solid #e2e8f0'}}>
+            style={{background:'var(--app-chip-bg)', border:'1.5px solid var(--app-border)', color:'var(--app-text)'}}>
             <span>🔍</span>
             <input placeholder="Search students, teachers..."
               className="bg-transparent outline-none text-sm w-48"/>
@@ -228,10 +228,9 @@ export default function Dashboard() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
               {(aiMeta.loading ? [1, 2, 3] : (aiCards.length ? aiCards : [null, null, null])).map((c, i) => (
-                <div key={c?.id || i} className="bg-white rounded-2xl border p-5 shadow-sm"
-                  style={{ borderColor: '#e2e8f0' }}>
+                <div key={c?.id || i} className="rounded-2xl border p-5 shadow-sm" style={{background:'var(--app-card)', borderColor:'var(--app-border)', color:'var(--app-text)'}}>
                   {aiMeta.loading ? (
-                    <div className="animate-pulse h-24 rounded-xl bg-slate-100" />
+                    <div className="animate-pulse h-24 rounded-xl" style={{background:"var(--app-chip-bg)"}} />
                   ) : c ? (
                     <>
                       <div className="flex items-center gap-2 mb-2">
@@ -278,14 +277,13 @@ export default function Dashboard() {
           {/* Stats */}
           <div className="grid grid-cols-4 gap-5 mb-7">
             {statCards.map((s,i) => (
-              <div key={i} className="bg-white rounded-2xl p-6 border"
-                style={{borderColor:'#e2e8f0', boxShadow:'0 4px 24px rgba(79,70,229,0.08)'}}>
+              <div key={i} className="rounded-2xl p-6 border" style={{background:'var(--app-card)', borderColor:'var(--app-border)', color:'var(--app-text)', boxShadow:'0 4px 24px rgba(15,23,42,0.25)'}}>
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <div className="font-bold text-3xl" style={{fontFamily:'Syne,sans-serif'}}>
                       {loading ? '...' : s.num}
                     </div>
-                    <div className="text-sm mt-1" style={{color:'#475569'}}>{s.label}</div>
+                    <div className="text-sm mt-1" style={{color:'var(--app-muted)'}}>{s.label}</div>
                   </div>
                   <div className="w-11 h-11 rounded-xl flex items-center justify-center text-xl"
                     style={{background:s.color}}>{s.icon}</div>
@@ -298,7 +296,7 @@ export default function Dashboard() {
           </div>
 
           {vService.length > 0 && (
-            <div className="bg-white rounded-2xl border mb-7 p-6" style={{ borderColor: '#e2e8f0' }}>
+            <div className="rounded-2xl border mb-7 p-6" style={{ background:'var(--app-card)', borderColor:'var(--app-border)', color:'var(--app-text)' }}>
               <h3 className="font-bold text-base mb-3">V-Service · From Synapse</h3>
               <div className="flex flex-col gap-3">
                 {vService.map((m) => (
@@ -314,7 +312,7 @@ export default function Dashboard() {
 
           {/* Bottom Grid */}
           <div className="grid gap-5" style={{gridTemplateColumns:'1.5fr 1fr'}}>
-            <div className="bg-white rounded-2xl border" style={{borderColor:'#e2e8f0'}}>
+            <div className="rounded-2xl border" style={{background:'var(--app-card)', borderColor:'var(--app-border)', color:'var(--app-text)'}}>
               <div className="flex items-center justify-between px-6 py-5"
                 style={{borderBottom:'1px solid #e2e8f0'}}>
                 <h3 className="font-bold text-base">Recently Added Students</h3>
@@ -345,7 +343,7 @@ export default function Dashboard() {
               )}
             </div>
 
-            <div className="bg-white rounded-2xl border" style={{borderColor:'#e2e8f0'}}>
+            <div className="rounded-2xl border" style={{background:'var(--app-card)', borderColor:'var(--app-border)', color:'var(--app-text)'}}>
               <div className="px-6 py-5" style={{borderBottom:'1px solid #e2e8f0'}}>
                 <h3 className="font-bold text-base">Attendance Overview</h3>
               </div>

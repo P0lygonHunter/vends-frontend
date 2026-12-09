@@ -84,6 +84,11 @@ export default function Settings() {
   const [passwordSaving, setPasswordSaving] = useState(false)
   const [passwordSaved, setPasswordSaved] = useState(false)
   const [passwordError, setPasswordError] = useState('')
+  const [deletionReason, setDeletionReason] = useState('')
+  const [deletionConfirm, setDeletionConfirm] = useState('')
+  const [deletionBusy, setDeletionBusy] = useState(false)
+  const [deletionMsg, setDeletionMsg] = useState('')
+  const [deletionStatus, setDeletionStatus] = useState('')
 
   // ══════════════════════════════════
   // SCHOOL INFORMATION
@@ -155,6 +160,50 @@ export default function Settings() {
   // ══════════════════════════════════
   // CHANGE PASSWORD
   // ══════════════════════════════════
+
+  const loadDeletionStatus = async () => {
+    try {
+      const res = await axios.get(`${API_BASE_URL}/school/deletion-request`)
+      const r = res.data?.request
+      if (!r) {
+        setDeletionStatus('')
+        return
+      }
+      const purge = r.scheduledPurgeAt ? ` · purge after ${new Date(r.scheduledPurgeAt).toLocaleDateString()}` : ''
+      setDeletionStatus(`${r.status}${purge}`)
+    } catch {
+      setDeletionStatus('')
+    }
+  }
+
+  useEffect(() => {
+    loadDeletionStatus()
+  }, [])
+
+  const submitDeletionRequest = async () => {
+    setDeletionMsg('')
+    const name = (form.schoolName || '').trim()
+    if (!name || deletionConfirm.trim() !== name) {
+      setDeletionMsg('Type your exact school name to confirm.')
+      return
+    }
+    if (!window.confirm('Submit deletion request to CEO? This cannot be undone after approval.')) return
+    try {
+      setDeletionBusy(true)
+      const res = await axios.post(`${API_BASE_URL}/school/deletion-request`, {
+        reason: deletionReason.trim(),
+        confirmName: deletionConfirm.trim(),
+      })
+      setDeletionMsg(res.data?.message || 'Request submitted.')
+      setDeletionReason('')
+      setDeletionConfirm('')
+      loadDeletionStatus()
+    } catch (err) {
+      setDeletionMsg(err.response?.data?.error || 'Unable to submit request.')
+    } finally {
+      setDeletionBusy(false)
+    }
+  }
 
   const handlePasswordChange = async () => {
     setPasswordSaved(false)

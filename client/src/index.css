@@ -142,3 +142,75 @@ html.dark body {
 html.dark .app-main {
   background: var(--app-bg);
 }
+
+
+/* Dark mode — cohesive slate surfaces (match full dark dashboard) */
+html.dark {
+  --app-bg: #0b1220;
+  --app-card: #1e293b;
+  --app-card-2: #334155;
+  --app-text: #f1f5f9;
+  --app-muted: #94a3b8;
+  --app-border: #334155;
+  --app-chip-bg: #1e293b;
+  --app-header: #0f172a;
+  --app-input-bg: #0f172a;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background: var(--app-bg) !important;
+  color: var(--app-text);
+}
+
+html.dark .app-main {
+  background: var(--app-bg) !important;
+}
+
+html.dark .bg-white {
+  background-color: #1e293b !important;
+  color: #e2e8f0;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-100,
+html.dark .hover\:bg-sky-50:hover {
+  background-color: #1e293b !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark .border,
+html.dark .border-2 {
+  border-color: #334155 !important;
+}
+
+html.dark .shadow-sm,
+html.dark .shadow {
+  box-shadow: 0 1px 2px rgba(0,0,0,0.4) !important;
+}
+
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+}
+
+html.dark .sticky-topbar,
+html.dark header {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #e2e8f0 !important;
+}
