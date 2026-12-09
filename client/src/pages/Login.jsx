@@ -329,7 +329,13 @@ export default function Login() {
               </div>
             )}
 
-            <button type="submit" disabled={loading}
+            
+          <div className="flex justify-end mb-3">
+            <Link to="/forgot-password" className="text-sm font-semibold" style={{ color: '#0284c7' }}>
+              Forgot password?
+            </Link>
+          </div>
+<button type="submit" disabled={loading}
               className="w-full py-3 rounded-xl text-white font-bold text-sm transition-all hover:opacity-90"
               style={{background:'#0284c7', fontFamily:'Syne,sans-serif'}}>
               {loading ? 'Please wait...' : (otpStep ? 'Verify & Sign In →' : 'Sign In to EduCore →')}

@@ -915,6 +915,7 @@ export default function AIActions() {
     setMsg('')
     try {
       const res = await axios.post(`${API_BASE_URL}/ai/actions/generate`, { types: ['fee_reminder'], useAi }, { headers: h() })
+      if (res.data.usage) setUsage(res.data.usage)
       setMsg(`Fee drafts created: ${res.data.created ?? 0}. Skipped ${res.data.skipped || 0} (no parent linked).`)
       setTypeFilter('fee_reminder')
       setStatus('pending')
@@ -932,6 +933,7 @@ export default function AIActions() {
     setMsg('')
     try {
       const res = await axios.post(`${API_BASE_URL}/ai/actions/generate`, { types: ['absence_today'], useAi }, { headers: h() })
+      if (res.data.usage) setUsage(res.data.usage)
       setMsg(`Absence drafts created: ${res.data.created ?? 0}. Skipped ${res.data.skipped || 0} (no parent linked).`)
       setTypeFilter('absence_today')
       setStatus('pending')
@@ -949,6 +951,7 @@ export default function AIActions() {
     setMsg('')
     try {
       const res = await axios.post(`${API_BASE_URL}/ai/actions/weekly`, {}, { headers: h() })
+      if (res.data.usage) setUsage(res.data.usage)
       const n = Number(res.data.created ?? 0)
       if (n > 0) {
         setMsg(`Weekly summaries: ${n} draft(s) ready under Weekly reports → Pending. Approve to send.`)
@@ -975,6 +978,7 @@ export default function AIActions() {
     setMsg('')
     try {
       const res = await axios.post(`${API_BASE_URL}/ai/actions/monthly`, {}, { headers: h() })
+      if (res.data.usage) setUsage(res.data.usage)
       const n = Number(res.data.created ?? 0)
       if (n > 0) {
         setMsg(`Monthly reports: ${n} draft(s) ready under Monthly reports → Pending. Approve to send.`)

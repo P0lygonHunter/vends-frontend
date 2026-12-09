@@ -26,6 +26,45 @@ function resetActionCounters(school, today) {
   }
 }
 
+
+async function consumeGenerateSlot(schoolId) {
+  const school = await School.findById(schoolId);
+  if (!school) {
+    const err = new Error('School not found');
+    err.status = 404;
+    throw err;
+  }
+  if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
+    const err = new Error('AI Actions is locked on your plan.');
+    err.status = 403;
+    err.code = 'AI_ACTIONS_LOCKED';
+    throw err;
+  }
+  const today = utcDateKey();
+  resetActionCounters(school, today);
+  const aiCfg = await getAiConfig();
+  const genLimit = generateLimitForPlan(school.plan, aiCfg);
+  if (school.aiActionGenerateCount >= genLimit) {
+    const err = new Error(`Daily AI Actions generate limit reached (${genLimit}).`);
+    err.status = 429;
+    err.code = 'ACTION_GENERATE_LIMIT';
+    err.used = school.aiActionGenerateCount;
+    err.limit = genLimit;
+    throw err;
+  }
+  school.aiActionGenerateCount = (Number(school.aiActionGenerateCount) || 0) + 1;
+  await school.save();
+  return {
+    school,
+    usage: {
+      generates: school.aiActionGenerateCount,
+      generateLimit: genLimit,
+      tokensUsed: school.aiTokenBagDate === today ? Number(school.aiTokenBagUsed) || 0 : 0,
+      tokenBudget: tokenBagLimit(aiCfg, school),
+    },
+  };
+}
+
 function generateLimitForPlan(plan, config = null) {
   const key = plan === 'free_trial' || plan === 'trial' ? 'free_trial' : effectivePlanKey(plan);
   const fromConfig = config?.planQuotas?.[key]?.dailyActionGenerates;
@@ -560,6 +599,17 @@ exports.updateActionSettings = async (req, res) => {
 exports.generateWeeklySummaries = async (req, res) => {
   try {
     const schoolId = req.auth.schoolId;
+    let usage;
+    try {
+      ({ usage } = await consumeGenerateSlot(schoolId));
+    } catch (err) {
+      return res.status(err.status || 500).json({
+        error: err.message,
+        code: err.code,
+        used: err.used,
+        limit: err.limit,
+      });
+    }
     const since = new Date();
     since.setDate(since.getDate() - 7);
     const sinceStr = since.toISOString().slice(0, 10);
@@ -586,7 +636,13 @@ exports.generateWeeklySummaries = async (req, res) => {
       });
       created += 1;
     }
-    res.json({ message: 'Weekly summary drafts created (pending approval)', created });
+    res.json({
+      message: created
+        ? 'Weekly summary drafts created (pending approval)'
+        : 'No weekly drafts created. Need absences in the last 7 days and a linked SE parent.',
+      created,
+      usage,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -595,13 +651,32 @@ exports.generateWeeklySummaries = async (req, res) => {
 exports.generateMonthlyReports = async (req, res) => {
   try {
     const schoolId = req.auth.schoolId;
-    const school = await School.findById(schoolId);
-    if (!school) return res.status(404).json({ error: 'School not found' });
+    let usage;
+    let school;
+    try {
+      ({ school, usage } = await consumeGenerateSlot(schoolId));
+    } catch (err) {
+      return res.status(err.status || 500).json({
+        error: err.message,
+        code: err.code,
+        used: err.used,
+        limit: err.limit,
+      });
+    }
     const raw = await buildMonthlyAttendanceDrafts(school, schoolId);
     const skipped = raw.filter((d) => d.skip);
     const candidates = raw.filter((d) => !d.skip);
-    const docs = await AiActionDraft.insertMany(candidates.map((d) => ({ ...d, schoolId, status: 'pending' })));
-    res.json({ message: 'Monthly attendance report drafts created (pending approval)', created: docs.length, skipped: skipped.length });
+    const docs = candidates.length
+      ? await AiActionDraft.insertMany(candidates.map((d) => ({ ...d, schoolId, status: 'pending' })))
+      : [];
+    res.json({
+      message: docs.length
+        ? 'Monthly attendance report drafts created (pending approval)'
+        : 'No monthly drafts created. Need attendance this month and linked SE parents.',
+      created: docs.length,
+      skipped: skipped.length,
+      usage,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

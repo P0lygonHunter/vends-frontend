@@ -7,6 +7,7 @@ import SubscriptionLockModal from './components/SubscriptionLockModal'
 
 // Auth Pages
 import Login from './pages/Login'
+import ForgotPassword from './pages/ForgotPassword'
 import PwaOpen from './pages/PwaOpen'
 import Register from './pages/Register'
 import LegalPage from './pages/LegalPage'
@@ -89,6 +90,7 @@ function App() {
         {/* Auth Routes */}
         <Route path="/open" element={<PwaOpen />} />
         <Route path="/" element={<Login />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/register" element={<Register />} />
         <Route path="/about" element={<LegalPage />} />
         <Route path="/privacy" element={<LegalPage />} />

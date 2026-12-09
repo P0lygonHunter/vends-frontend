@@ -14,6 +14,9 @@ const {
   updateSchool,
   changePassword,
   changeEmail,
+  confirmChangeEmail,
+  requestPasswordReset,
+  resetPasswordWithOtp,
   registerFcmToken,
   unregisterFcmToken,
 } = require('../controllers/schoolController');
@@ -30,6 +33,8 @@ router.post('/register/verify-otp', loginRateLimit, verifyRegisterOtp);
 router.post('/login', loginRateLimit, schoolLogin);
 router.post('/login/verify-otp', loginRateLimit, verifyLoginOtp);
 router.post('/auth/google', loginRateLimit, googleAuth);
+router.post('/forgot-password', loginRateLimit, requestPasswordReset);
+router.post('/reset-password', loginRateLimit, resetPasswordWithOtp);
 
 router.use(requireSchoolAuth);
 router.get('/check/:id', requireSchoolScope, checkSchool);
@@ -38,6 +43,7 @@ router.patch('/v-service/:id/read', markVServiceRead);
 router.patch('/update/:id', requireSchoolScope, updateSchool);
 router.patch('/change-password/:id', requireSchoolScope, changePassword);
 router.patch('/change-email', changeEmail);
+router.post('/change-email/confirm', confirmChangeEmail);
 router.get('/deletion-request', getSchoolDeletionRequest);
 router.post('/deletion-request', createSchoolDeletionRequest);
 router.post('/fcm-token', registerFcmToken);

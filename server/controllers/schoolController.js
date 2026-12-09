@@ -53,7 +53,12 @@ async function issueOtp({ email, purpose, payload = {} }) {
   let emailed = false;
   let devOtp = undefined;
   try {
-    await sendOtpEmail(email, code, purpose === 'school_register' ? 'registration' : 'login');
+    const purposeLabel =
+      purpose === 'school_register' ? 'registration'
+      : purpose === 'school_password_reset' ? 'password reset'
+      : purpose === 'school_email_change' ? 'email change'
+      : 'login';
+    await sendOtpEmail(email, code, purposeLabel);
     emailed = true;
   } catch (err) {
     if (err.code === 'SMTP_NOT_CONFIGURED' && process.env.ALLOW_DEV_OTP === 'true') {
@@ -450,6 +455,7 @@ exports.updateSchool = async (req, res) => {
   }
 };
 
+/** Step 1: verify current password and email OTP to the *new* address */
 exports.changeEmail = async (req, res) => {
   try {
     const { newEmail, currentPassword } = req.body;
@@ -475,9 +481,105 @@ exports.changeEmail = async (req, res) => {
       return res.status(400).json({ error: 'This email is already registered with another school.' });
     }
 
+    const otpMeta = await issueOtp({
+      email: normalized,
+      purpose: 'school_email_change',
+      payload: { schoolId: String(school._id), newEmail: normalized },
+    });
+    res.json({
+      message: 'Verification code sent to the new email. Enter the code to confirm the change.',
+      requiresOtp: true,
+      emailed: otpMeta.emailed,
+      devOtp: otpMeta.devOtp,
+      expiresInSec: otpMeta.expiresInSec,
+      pendingEmail: normalized,
+    });
+  } catch (err) {
+    const status = err.status || 500;
+    res.status(status).json({ error: err.message || 'Could not start email change.' });
+  }
+};
+
+/** Step 2: confirm OTP sent to the new email, then apply adminEmail */
+exports.confirmChangeEmail = async (req, res) => {
+  try {
+    const code = String(req.body.code || req.body.otp || '').trim();
+    const newEmail = sanitizeEmail(req.body.newEmail || req.body.pendingEmail || '');
+    if (!code || !isValidEmail(newEmail)) {
+      return res.status(400).json({ error: 'New email and verification code are required.' });
+    }
+    const school = await School.findById(req.schoolId);
+    if (!school) return res.status(404).json({ error: 'School not found.' });
+
+    const result = await consumeOtp({ email: newEmail, purpose: 'school_email_change', code });
+    if (!result.ok) return res.status(400).json({ error: result.error });
+    if (String(result.payload?.schoolId || '') !== String(school._id)) {
+      return res.status(400).json({ error: 'Verification does not match this account.' });
+    }
+
+    const normalized = sanitizeEmail(result.payload.newEmail || newEmail);
+    const taken = await School.findOne({ adminEmail: normalized, _id: { $ne: school._id } });
+    if (taken) {
+      return res.status(400).json({ error: 'This email is already registered with another school.' });
+    }
     school.adminEmail = normalized;
     await school.save();
-    res.json({ message: 'Login email updated successfully!', school: toSafeSchool(school) });
+    res.json({ message: 'Login email updated successfully.', school: toSafeSchool(school) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+/** Public: request password-reset OTP (always generic response) */
+exports.requestPasswordReset = async (req, res) => {
+  try {
+    const email = sanitizeEmail(req.body.email);
+    if (!isValidEmail(email)) {
+      return res.status(400).json({ error: 'A valid email is required.' });
+    }
+    const school = await School.findOne({ adminEmail: email });
+    let otpMeta = null;
+    if (school && !school.blocked) {
+      otpMeta = await issueOtp({
+        email,
+        purpose: 'school_password_reset',
+        payload: { schoolId: String(school._id) },
+      });
+    }
+    const body = {
+      message: 'If an account exists for this email, a verification code has been sent.',
+      expiresInSec: 600,
+    };
+    if (otpMeta?.devOtp) body.devOtp = otpMeta.devOtp;
+    res.json(body);
+  } catch (err) {
+    const status = err.status || 500;
+    res.status(status).json({ error: err.message || 'Could not send reset code.' });
+  }
+};
+
+/** Public: verify OTP + set new password */
+exports.resetPasswordWithOtp = async (req, res) => {
+  try {
+    const email = sanitizeEmail(req.body.email);
+    const code = String(req.body.code || req.body.otp || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+    if (!isValidEmail(email) || !code) {
+      return res.status(400).json({ error: 'Email and verification code are required.' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters.' });
+    }
+    const result = await consumeOtp({ email, purpose: 'school_password_reset', code });
+    if (!result.ok) return res.status(400).json({ error: result.error });
+
+    const school = await School.findById(result.payload?.schoolId);
+    if (!school || sanitizeEmail(school.adminEmail) !== email) {
+      return res.status(400).json({ error: 'Invalid reset request.' });
+    }
+    school.password = await hashPassword(newPassword);
+    await school.save();
+    res.json({ message: 'Password updated. You can sign in with your new password.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

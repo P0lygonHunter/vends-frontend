@@ -72,6 +72,9 @@ export default function Settings() {
   const [newLoginEmail, setNewLoginEmail] = useState('')
   const [emailChangePassword, setEmailChangePassword] = useState('')
   const [emailSaving, setEmailSaving] = useState(false)
+  const [emailOtpStep, setEmailOtpStep] = useState(false)
+  const [emailOtpCode, setEmailOtpCode] = useState('')
+  const [emailDevOtp, setEmailDevOtp] = useState('')
   const [emailError, setEmailError] = useState('')
   const [emailSaved, setEmailSaved] = useState(false)
   const [newPassword, setNewPassword] = useState('')
@@ -286,16 +289,55 @@ export default function Settings() {
         newEmail: newLoginEmail,
         currentPassword: emailChangePassword,
       })
+      if (res.data.requiresOtp) {
+        setEmailOtpStep(true)
+        setEmailDevOtp(res.data.devOtp || '')
+        setEmailError('')
+        setEmailSaved(false)
+        return
+      }
       if (res.data.school) {
         localStorage.setItem('email', res.data.school.adminEmail || newLoginEmail)
         setForm((f) => ({ ...f, email: res.data.school.adminEmail || newLoginEmail }))
         setNewLoginEmail(res.data.school.adminEmail || newLoginEmail)
       }
       setEmailChangePassword('')
+      setEmailOtpStep(false)
+      setEmailOtpCode('')
       setEmailSaved(true)
       setTimeout(() => setEmailSaved(false), 3000)
     } catch (err) {
       setEmailError(err.response?.data?.error || 'Unable to update email.')
+    } finally {
+      setEmailSaving(false)
+    }
+  }
+
+  const handleConfirmEmailOtp = async () => {
+    setEmailError('')
+    if (!emailOtpCode.trim()) {
+      setEmailError('Enter the verification code sent to your new email.')
+      return
+    }
+    try {
+      setEmailSaving(true)
+      const res = await axios.post(`${API_BASE_URL}/school/change-email/confirm`, {
+        newEmail: newLoginEmail,
+        code: emailOtpCode.trim(),
+      })
+      if (res.data.school) {
+        localStorage.setItem('email', res.data.school.adminEmail || newLoginEmail)
+        setForm((f) => ({ ...f, email: res.data.school.adminEmail || newLoginEmail }))
+        setNewLoginEmail(res.data.school.adminEmail || newLoginEmail)
+      }
+      setEmailChangePassword('')
+      setEmailOtpStep(false)
+      setEmailOtpCode('')
+      setEmailDevOtp('')
+      setEmailSaved(true)
+      setTimeout(() => setEmailSaved(false), 4000)
+    } catch (err) {
+      setEmailError(err.response?.data?.error || 'Verification failed.')
     } finally {
       setEmailSaving(false)
     }
@@ -668,6 +710,8 @@ export default function Settings() {
                     value={emailChangePassword}
                     onChange={(e) => setEmailChangePassword(e.target.value)}
                     placeholder="••••••••"
+                    autoComplete="new-password"
+                    name="synapse-email-change-password"
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
@@ -688,8 +732,50 @@ export default function Settings() {
                 className="px-6 py-3 rounded-xl text-white text-sm font-bold disabled:opacity-50"
                 style={{ background: '#0284c7' }}
               >
-                {emailSaving ? 'Updating…' : 'Update login email'}
+                {emailSaving && !emailOtpStep ? 'Sending code…' : 'Send verification code'}
               </button>
+
+              {emailOtpStep && (
+                <div className="mt-4 p-4 rounded-xl border" style={{ borderColor: '#bae6fd', background: '#f0f9ff' }}>
+                  <p className="text-sm font-semibold mb-2" style={{ color: '#0c4a6e' }}>
+                    Enter the 6-digit code sent to <span className="font-bold">{newLoginEmail}</span>
+                  </p>
+                  {emailDevOtp ? (
+                    <p className="text-xs mb-2" style={{ color: '#0369a1' }}>Dev code: {emailDevOtp}</p>
+                  ) : null}
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={emailOtpCode}
+                    onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="000000"
+                    autoComplete="one-time-code"
+                    className="w-full max-w-xs px-4 py-3 rounded-xl border-2 text-sm mb-3 tracking-widest font-bold"
+                    style={{ borderColor: '#7dd3fc' }}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={handleConfirmEmailOtp}
+                      disabled={emailSaving}
+                      className="px-5 py-2.5 rounded-xl text-white text-sm font-bold disabled:opacity-50"
+                      style={{ background: '#0284c7' }}
+                    >
+                      {emailSaving ? 'Verifying…' : 'Confirm email change'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setEmailOtpStep(false); setEmailOtpCode(''); setEmailDevOtp('') }}
+                      className="px-4 py-2.5 rounded-xl text-sm font-semibold border"
+                      style={{ borderColor: '#e2e8f0' }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+
             </div>
           </div>
 
@@ -719,6 +805,8 @@ export default function Settings() {
                     type={showCurrentPassword ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                    name="synapse-current-password"
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
@@ -734,6 +822,8 @@ export default function Settings() {
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    name="synapse-new-password"
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
@@ -749,6 +839,8 @@ export default function Settings() {
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
+                    autoComplete="new-password"
+                    name="synapse-confirm-password"
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
