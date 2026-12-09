@@ -691,13 +691,29 @@ export default function Settings() {
               </div>
             )}
             <div className="space-y-4 max-w-md">
+              {/* Honeypot traps browser password managers */}
+              <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', height: 0, overflow: 'hidden' }}>
+                <input type="text" name="username" tabIndex={-1} defaultValue="" autoComplete="username" />
+                <input type="password" name="password" tabIndex={-1} defaultValue="" autoComplete="current-password" />
+              </div>
               <div>
                 <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>New login email</label>
                 <input
-                  type="email"
+                  type="text"
+                  inputMode="email"
                   value={newLoginEmail}
                   onChange={(e) => setNewLoginEmail(e.target.value)}
                   placeholder="new@school.pk"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  name="synapse_new_email_nofill"
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
+                  readOnly
+                  onFocus={(e) => e.target.removeAttribute('readOnly')}
                   className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500"
                   style={{ borderColor: '#e2e8f0' }}
                 />
@@ -709,9 +725,14 @@ export default function Settings() {
                     type={showEmailPassword ? 'text' : 'password'}
                     value={emailChangePassword}
                     onChange={(e) => setEmailChangePassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Enter current password"
                     autoComplete="new-password"
-                    name="synapse-email-change-password"
+                    name="synapse_email_pw_nofill"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    data-form-type="other"
+                    readOnly
+                    onFocus={(e) => e.target.removeAttribute('readOnly')}
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
@@ -805,8 +826,12 @@ export default function Settings() {
                     type={showCurrentPassword ? 'text' : 'password'}
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    autoComplete="current-password"
-                    name="synapse-current-password"
+                    autoComplete="new-password"
+                    name="synapse_cur_pw_nofill"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    readOnly
+                    onFocus={(e) => e.target.removeAttribute('readOnly')}
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
@@ -823,7 +848,11 @@ export default function Settings() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     autoComplete="new-password"
-                    name="synapse-new-password"
+                    name="synapse_new_pw_nofill"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    readOnly
+                    onFocus={(e) => e.target.removeAttribute('readOnly')}
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />
@@ -840,7 +869,11 @@ export default function Settings() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     autoComplete="new-password"
-                    name="synapse-confirm-password"
+                    name="synapse_confirm_pw_nofill"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    readOnly
+                    onFocus={(e) => e.target.removeAttribute('readOnly')}
                     className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none focus:border-sky-500 pr-12"
                     style={{ borderColor: '#e2e8f0' }}
                   />

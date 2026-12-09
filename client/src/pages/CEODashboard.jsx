@@ -382,7 +382,7 @@ export default function CEODashboard() {
     try {
       const res = await axios.get(`${API_BASE_URL}/admin/profile`)
       setCeoEmail(res.data.email || '')
-      setNewCeoEmail(res.data.email || '')
+      setNewCeoEmail('')
     } catch (err) {
       console.log(err)
     }
@@ -3289,15 +3289,26 @@ Promo label</label>
                         {emailError}
                       </div>
                     )}
+                    <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', height: 0, overflow: 'hidden' }}>
+                      <input type="text" name="ceo_user_trap" tabIndex={-1} defaultValue="" autoComplete="username" />
+                      <input type="password" name="ceo_pass_trap" tabIndex={-1} defaultValue="" autoComplete="current-password" />
+                    </div>
                     <div className="mb-4">
                       <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>New Email</label>
                       <input
-                        type="email"
+                        type="text"
+                        inputMode="email"
                         value={newCeoEmail}
                         onChange={(e) => setNewCeoEmail(e.target.value)}
                         className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none"
                         style={{ borderColor: '#e2e8f0' }}
                         placeholder="ceo@yourdomain.com"
+                        autoComplete="off"
+                        name="ceo_new_email_nofill"
+                        data-lpignore="true"
+                        data-1p-ignore="true"
+                        readOnly
+                        onFocus={(e) => e.target.removeAttribute('readOnly')}
                       />
                     </div>
                     <div className="mb-5">
@@ -3308,7 +3319,11 @@ Promo label</label>
                           value={emailPassword}
                           onChange={(e) => setEmailPassword(e.target.value)}
                           autoComplete="new-password"
-                          name="ceo-email-confirm-password"
+                          name="ceo_email_pw_nofill"
+                          data-lpignore="true"
+                          data-1p-ignore="true"
+                          readOnly
+                          onFocus={(e) => e.target.removeAttribute('readOnly')}
                           className="w-full px-4 py-3 pr-12 rounded-xl border-2 text-sm outline-none"
                           style={{ borderColor: '#e2e8f0' }}
                           placeholder="Enter current password"
@@ -3383,7 +3398,7 @@ Promo label</label>
                         <input
                           type={showCurrentPassword ? 'text' : 'password'}
                           value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="new-password" name="ceo_cur_pw_nofill" data-lpignore="true" data-1p-ignore="true" readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
                           placeholder="Enter current password"
                           autoComplete="new-password"
                           name="ceo-security-current-password"
@@ -3430,7 +3445,7 @@ Promo label</label>
                         <input
                           type={showNewPassword ? 'text' : 'password'}
                           value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
+                          onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" name="ceo_new_pw_nofill" data-lpignore="true" data-1p-ignore="true" readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
                           placeholder="At least 12 characters"
                           autoComplete="new-password"
                           name="ceo-security-new-password"
@@ -3477,7 +3492,7 @@ Promo label</label>
                         <input
                           type={showConfirmPassword ? 'text' : 'password'}
                           value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" name="ceo_confirm_pw_nofill" data-lpignore="true" data-1p-ignore="true" readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
                           placeholder="Re-enter new password"
                           autoComplete="new-password"
                           name="ceo-security-confirm-password"
