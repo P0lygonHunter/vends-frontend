@@ -388,6 +388,42 @@ export default function CEODashboard() {
     }
   }
 
+  const fetchDeletionRequests = async () => {
+    try {
+      setDeletionReqLoading(true)
+      const res = await axios.get(`${API_BASE_URL}/ceo/deletion-requests`)
+      setDeletionRequests(Array.isArray(res.data?.requests) ? res.data.requests : Array.isArray(res.data) ? res.data : [])
+    } catch (err) {
+      console.log(err)
+      setDeletionRequests([])
+    } finally {
+      setDeletionReqLoading(false)
+    }
+  }
+
+  const handleApproveDeletion = async (id) => {
+    if (!window.confirm('Approve deletion? School will be locked and data purge scheduled in 14 days.')) return
+    try {
+      const res = await axios.patch(`${API_BASE_URL}/ceo/deletion-requests/${id}/approve`)
+      window.alert(res.data?.message || 'Approved.')
+      fetchDeletionRequests()
+      fetchSchools()
+    } catch (err) {
+      window.alert(err.response?.data?.error || 'Approve failed')
+    }
+  }
+
+  const handleRejectDeletion = async (id) => {
+    const reason = window.prompt('Rejection reason (optional):', '') ?? ''
+    try {
+      const res = await axios.patch(`${API_BASE_URL}/ceo/deletion-requests/${id}/reject`, { reason })
+      window.alert(res.data?.message || 'Rejected.')
+      fetchDeletionRequests()
+    } catch (err) {
+      window.alert(err.response?.data?.error || 'Reject failed')
+    }
+  }
+
   const fetchPayments = async () => {
     try {
       setPaymentsLoading(true)

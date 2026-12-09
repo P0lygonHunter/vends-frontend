@@ -122,95 +122,188 @@ input[type=number] {
   --app-input-bg: #ffffff;
 }
 
+/* ========== Dark mode (Vercel / modern SaaS style) ========== */
 html.dark {
-  --app-bg: #0b1220;
-  --app-card: #111827;
-  --app-text: #e2e8f0;
-  --app-muted: #94a3b8;
-  --app-border: #1e293b;
-  --app-chip-bg: #1e293b;
-  --app-header: #0f172a;
-  --app-input-bg: #0f172a;
-  color-scheme: dark;
-}
-
-html.dark body {
-  background: var(--app-bg);
-  color: var(--app-text);
-}
-
-html.dark .app-main {
-  background: var(--app-bg);
-}
-
-
-/* Dark mode — cohesive slate surfaces (match full dark dashboard) */
-html.dark {
-  --app-bg: #0b1220;
-  --app-card: #1e293b;
-  --app-card-2: #334155;
-  --app-text: #f1f5f9;
-  --app-muted: #94a3b8;
-  --app-border: #334155;
-  --app-chip-bg: #1e293b;
-  --app-header: #0f172a;
-  --app-input-bg: #0f172a;
+  --app-bg: #0a0a0b;
+  --app-card: #18181b;
+  --app-card-2: #27272a;
+  --app-text: #fafafa;
+  --app-muted: #a1a1aa;
+  --app-border: #3f3f46;
+  --app-chip-bg: #27272a;
+  --app-header: #09090b;
+  --app-input-bg: #09090b;
+  --app-hover: #27272a;
   color-scheme: dark;
 }
 
 html.dark body {
   background: var(--app-bg) !important;
+  color: var(--app-text) !important;
+}
+
+html.dark .app-main,
+html.dark .main-workspace {
+  background: var(--app-bg) !important;
   color: var(--app-text);
 }
 
-html.dark .app-main {
-  background: var(--app-bg) !important;
-}
-
+/* Surfaces */
 html.dark .bg-white {
-  background-color: #1e293b !important;
-  color: #e2e8f0;
+  background-color: var(--app-card) !important;
+  color: var(--app-text) !important;
 }
-
 html.dark .bg-slate-50,
 html.dark .bg-slate-100,
-html.dark .hover\:bg-sky-50:hover {
-  background-color: #1e293b !important;
+html.dark .bg-gray-50,
+html.dark .bg-gray-100,
+html.dark .bg-zinc-50,
+html.dark .hover\:bg-sky-50:hover,
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-gray-50:hover {
+  background-color: var(--app-card-2) !important;
 }
 
+html.dark .bg-slate-200,
+html.dark .bg-gray-200 {
+  background-color: #3f3f46 !important;
+}
+
+/* Text — high contrast */
 html.dark .text-slate-900,
 html.dark .text-slate-800,
-html.dark .text-slate-700 {
-  color: #e2e8f0 !important;
+html.dark .text-slate-700,
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-gray-700,
+html.dark .text-black {
+  color: #fafafa !important;
 }
-
 html.dark .text-slate-600,
 html.dark .text-slate-500,
-html.dark .text-slate-400 {
-  color: #94a3b8 !important;
+html.dark .text-gray-600,
+html.dark .text-gray-500 {
+  color: #d4d4d8 !important;
+}
+html.dark .text-slate-400,
+html.dark .text-gray-400 {
+  color: #a1a1aa !important;
+}
+html.dark .text-slate-300 {
+  color: #d4d4d8 !important;
 }
 
+/* Borders */
 html.dark .border,
-html.dark .border-2 {
-  border-color: #334155 !important;
+html.dark .border-2,
+html.dark .border-b,
+html.dark .border-t,
+html.dark .border-r,
+html.dark .border-l,
+html.dark .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--app-border) !important;
 }
 
 html.dark .shadow-sm,
-html.dark .shadow {
-  box-shadow: 0 1px 2px rgba(0,0,0,0.4) !important;
+html.dark .shadow,
+html.dark .shadow-md,
+html.dark .shadow-lg,
+html.dark .shadow-xl {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.5) !important;
 }
 
-html.dark input,
+/* Form controls */
+html.dark input:not([type="checkbox"]):not([type="radio"]),
 html.dark textarea,
 html.dark select {
-  background-color: #0f172a !important;
-  color: #e2e8f0 !important;
-  border-color: #334155 !important;
+  background-color: var(--app-input-bg) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #71717a !important;
+}
+html.dark option {
+  background-color: #18181b;
+  color: #fafafa;
 }
 
+/* Headers / top bars */
 html.dark .sticky-topbar,
 html.dark header {
-  background: #0f172a !important;
-  border-color: #1e293b !important;
-  color: #e2e8f0 !important;
+  background: var(--app-header) !important;
+  border-color: var(--app-border) !important;
+  color: var(--app-text) !important;
+}
+
+/* Light buttons that become unreadable */
+html.dark button.bg-white,
+html.dark .bg-white > button:not([style*="background"]) {
+  color: var(--app-text);
+}
+
+/* Tables */
+html.dark table thead {
+  background-color: #27272a !important;
+  color: #e4e4e7 !important;
+}
+html.dark table tbody tr {
+  border-color: var(--app-border) !important;
+}
+html.dark table tbody tr:hover {
+  background-color: rgba(255,255,255,0.03) !important;
+}
+
+/* Soft status chips that stay pastel on dark — lift contrast via filter on common wrappers */
+html.dark .bg-emerald-50,
+html.dark .bg-green-50 {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+  color: #6ee7b7 !important;
+}
+html.dark .bg-red-50,
+html.dark .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.12) !important;
+  color: #fda4af !important;
+}
+html.dark .bg-amber-50,
+html.dark .bg-orange-50,
+html.dark .bg-yellow-50 {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+  color: #fcd34d !important;
+}
+html.dark .bg-sky-50,
+html.dark .bg-blue-50 {
+  background-color: rgba(14, 165, 233, 0.12) !important;
+  color: #7dd3fc !important;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+html.dark .text-red-600,
+html.dark .text-red-700,
+html.dark .text-rose-600 {
+  color: #fb7185 !important;
+}
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fcd34d !important;
+}
+html.dark .text-sky-700,
+html.dark .text-sky-800,
+html.dark .text-blue-700 {
+  color: #7dd3fc !important;
+}
+
+/* Scrollbars */
+html.dark * {
+  scrollbar-color: #3f3f46 #18181b;
+}
+
+/* CEO panel: keep navy cards readable when global dark is on */
+html.dark .ceo-shell,
+html.dark [data-ceo-panel] {
+  color: #e2e8f0;
 }
