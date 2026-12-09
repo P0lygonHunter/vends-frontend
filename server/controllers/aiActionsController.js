@@ -832,11 +832,14 @@ exports.runAskAction = async (req, res) => {
         status: 'pending',
         teacherId: teacher._id,
         teacherName: teacher.name || '',
+        parentId: teacher._id,
+        parentName: teacher.name || '',
+        parentPhone: teacher.phone || '',
         targetAudience: 'teacher',
         body: bodyText,
         groupKey: `teacher:${teacher._id}:${Date.now()}`,
         source: 'rules',
-        meta: { fromAsk: true },
+        meta: { fromAsk: true, audience: 'teacher' },
       });
       return res.json({
         message: `Teacher draft for ${teacher.name || 'teacher'} created (Pending). Open AI Actions → Approve & send.`,

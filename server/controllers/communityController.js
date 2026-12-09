@@ -243,15 +243,17 @@ exports.listContacts = async (req, res) => {
         };
       }));
     }
-    const teachers = await Teacher.find({ schoolId, password: { $ne: '' } }).select('name phone photo lastSeenAt subject status').sort({ name: 1 });
+    const teachers = await Teacher.find({ schoolId }).select('name phone photo lastSeenAt subject status password').sort({ name: 1 });
     const convs = await Conversation.find({ schoolId, participantType: 'teacher' }).select('teacherId lastMessageAt lastMessagePreview unreadByAdmin');
     const byTeacher = Object.fromEntries(convs.map((c) => [String(c.teacherId), c]));
     res.json(teachers.map((t) => {
       const c = byTeacher[String(t._id)];
+      const hasSeLogin = !!(t.password && String(t.password).length);
       return {
         participantType: 'teacher', participantId: t._id, name: t.name, phone: t.phone, photo: t.photo || '',
         lastSeenAt: t.lastSeenAt, subject: t.subject || '', conversationId: c?._id || null,
         lastMessageAt: c?.lastMessageAt || null, lastMessagePreview: c?.lastMessagePreview || '', unreadByAdmin: c?.unreadByAdmin || 0,
+        hasSeLogin,
       };
     }));
   } catch (err) {

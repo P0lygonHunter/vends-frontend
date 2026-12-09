@@ -46,6 +46,8 @@ export default function AIActions() {
   const [teachers, setTeachers] = useState([])
   const [teacherDraftId, setTeacherDraftId] = useState('')
   const [teacherDraftText, setTeacherDraftText] = useState('')
+  const [teacherSelected, setTeacherSelected] = useState({})
+  const [teacherListOpen, setTeacherListOpen] = useState(false)
   const [classes, setClasses] = useState([])
   const [resultClassId, setResultClassId] = useState('')
   const [resultRoll, setResultRoll] = useState('')
@@ -594,12 +596,42 @@ export default function AIActions() {
       return { ok: true, how: 'date_sheet_fanout', sent, failed }
     }
 
+    // Teacher message → SE teacher chat (never parent matcher)
+    if (action.type === 'teacher_message' || action.teacherId || meta.audience === 'teacher') {
+      const teacherId = action.teacherId || action.parentId
+      if (!teacherId) {
+        throw new Error('No teacher linked on this draft. Create the draft again from Teacher message.')
+      }
+      try {
+        await sendToParentContact(
+          {
+            participantId: teacherId,
+            participantType: 'teacher',
+            name: action.teacherName || action.parentName || 'Teacher',
+            phone: action.parentPhone || '',
+          },
+          text
+        )
+      } catch (err) {
+        throw new Error(
+          err?.response?.data?.error ||
+            err.message ||
+            'Could not open teacher SE chat. Teacher must exist in Teachers module (phone helps matching).'
+        )
+      }
+      await markActionSent(action, {
+        participantId: teacherId,
+        name: action.teacherName || action.parentName || '',
+        phone: action.parentPhone || '',
+      })
+      return { ok: true, how: 'teacherId' }
+    }
+
     if (action.parentId) {
       await sendToParentContact(
         {
           participantId: action.parentId,
-          participantType:
-            action.type === 'teacher_message' || meta.audience === 'teacher' ? 'teacher' : 'parent',
+          participantType: 'parent',
           name: action.parentName,
           phone: action.parentPhone,
         },
@@ -672,22 +704,11 @@ export default function AIActions() {
         ? tContactsRes.data
         : tContactsRes.data?.contacts || []
 
-      // Prefer classes that appear on the date sheet; if none match module, use all module classes
+      // Always list every class from Classes module (admin can select any)
       const moduleNames = moduleClasses
         .map((c) => String(c.name || c.className || '').trim())
         .filter(Boolean)
-      let names = moduleNames
-      if (sheetClasses.length) {
-        const matched = moduleNames.filter((mn) =>
-          sheetClasses.some((sc) => {
-            const a = mn.toLowerCase()
-            const b = sc.toLowerCase()
-            return a === b || a.includes(b) || b.includes(a)
-          })
-        )
-        if (matched.length) names = matched
-        else names = sheetClasses
-      }
+      const names = moduleNames.length ? moduleNames : sheetClasses
 
       const classRows = names.map((name) => {
         const n = name.toLowerCase()
@@ -1095,19 +1116,43 @@ export default function AIActions() {
 
 
   const draftTeacher = async () => {
-    if (!teacherDraftId) { setMsg('Select a teacher'); return }
+    const ids = Object.keys(teacherSelected).filter((id) => teacherSelected[id])
+    const single = teacherDraftId ? [teacherDraftId] : []
+    const teacherIds = ids.length ? ids : single
+    if (!teacherIds.length) {
+      setMsg('Select at least one teacher (use Select all teachers or tick names).')
+      return
+    }
     setBusy(true)
+    let created = 0
+    let failed = 0
+    const errors = []
     try {
-      const res = await axios.post(`${API_BASE_URL}/ai/ask/action`, {
-        action: 'draft_teacher_message',
-        teacherId: teacherDraftId,
-        text: teacherDraftText || undefined,
-      }, { headers: h() })
-      setMsg(res.data.message || 'Teacher draft created')
+      for (const tid of teacherIds) {
+        try {
+          await axios.post(
+            `${API_BASE_URL}/ai/ask/action`,
+            {
+              action: 'draft_teacher_message',
+              teacherId: tid,
+              text: teacherDraftText || undefined,
+            },
+            { headers: h() }
+          )
+          created += 1
+        } catch (err) {
+          failed += 1
+          errors.push(err.response?.data?.error || err.message)
+        }
+      }
+      setMsg(
+        `Teacher drafts: ${created} created, ${failed} failed.` +
+          (errors[0] ? ` (${errors[0]})` : '') +
+          ' Open Teacher messages → Approve & send.'
+      )
+      setTypeFilter('teacher_message')
       setStatus('pending')
       await load()
-    } catch (err) {
-      setMsg(err.response?.data?.error || 'Teacher draft failed')
     } finally {
       setBusy(false)
     }
@@ -1174,17 +1219,87 @@ export default function AIActions() {
 
         <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>
           <h2 className="font-bold text-sm mb-2">Teacher message draft</h2>
-          <div className="flex flex-wrap gap-2 items-start">
-            <select value={teacherDraftId} onChange={(e) => setTeacherDraftId(e.target.value)} className="text-sm px-2 py-2 rounded-xl border min-w-[200px]" style={{ borderColor: '#e2e8f0' }}>
-              <option value="">Select teacher…</option>
-              {teachers.map((t) => (
-                <option key={t._id} value={t._id}>{t.name || 'Teacher'}{t.phone ? ` (${t.phone})` : ''}</option>
-              ))}
-            </select>
-            <textarea value={teacherDraftText} onChange={(e) => setTeacherDraftText(e.target.value)} rows={2} placeholder="Message text (optional)" className="flex-1 min-w-[200px] text-sm p-2 rounded-xl border" style={{ borderColor: '#e2e8f0' }} />
-            <button type="button" disabled={busy || !teacherDraftId} onClick={draftTeacher} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Draft for teacher</button>
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <button
+              type="button"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold text-white"
+              style={{ background: '#7c3aed' }}
+              onClick={() => {
+                const next = {}
+                teachers.forEach((t) => { next[String(t._id)] = true })
+                setTeacherSelected(next)
+              }}
+            >
+              Select All Teachers ({teachers.length})
+            </button>
+            <button
+              type="button"
+              className="px-3 py-1.5 rounded-lg text-xs font-bold border"
+              style={{ borderColor: '#e2e8f0' }}
+              onClick={() => setTeacherSelected({})}
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              className="text-xs font-bold text-violet-700 underline"
+              onClick={() => setTeacherListOpen((o) => !o)}
+            >
+              {teacherListOpen ? 'Hide list ▲' : 'Per teacher ▼'}
+            </button>
+            <span className="text-xs text-slate-600 ml-auto">
+              Selected:{' '}
+              <strong>{Object.values(teacherSelected).filter(Boolean).length}</strong>
+              {' / '}
+              {teachers.length}
+            </span>
           </div>
-          <p className="text-xs mt-2 text-slate-500">Pending → Approve &amp; send → that teacher&apos;s SE Community chat.</p>
+          {teacherListOpen && (
+            <div className="mb-3 max-h-40 overflow-y-auto border rounded-lg p-2 bg-slate-50 space-y-1" style={{ borderColor: '#e2e8f0' }}>
+              {teachers.length === 0 ? (
+                <p className="text-xs text-slate-400 p-2">No teachers in Teachers module.</p>
+              ) : (
+                teachers.map((t) => (
+                  <label key={t._id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!teacherSelected[String(t._id)]}
+                      onChange={(e) =>
+                        setTeacherSelected((prev) => ({
+                          ...prev,
+                          [String(t._id)]: e.target.checked,
+                        }))
+                      }
+                    />
+                    <span className="text-sm font-semibold text-slate-800">{t.name || 'Teacher'}</span>
+                    {t.phone ? <span className="text-[11px] text-slate-400 ml-auto">{t.phone}</span> : null}
+                  </label>
+                ))
+              )}
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2 items-start">
+            <textarea
+              value={teacherDraftText}
+              onChange={(e) => setTeacherDraftText(e.target.value)}
+              rows={2}
+              placeholder="Message text (optional)"
+              className="flex-1 min-w-[200px] text-sm p-2 rounded-xl border"
+              style={{ borderColor: '#e2e8f0' }}
+            />
+            <button
+              type="button"
+              disabled={busy || Object.values(teacherSelected).filter(Boolean).length === 0}
+              onClick={draftTeacher}
+              className="px-4 py-2 rounded-xl text-sm font-bold text-white disabled:opacity-50"
+              style={{ background: '#059669' }}
+            >
+              Draft for selected ({Object.values(teacherSelected).filter(Boolean).length})
+            </button>
+          </div>
+          <p className="text-xs mt-2 text-slate-500">
+            Creates one pending draft per selected teacher → Approve &amp; send → each teacher&apos;s SE chat. Counts show created / failed.
+          </p>
         </div>
 
         {msg && <div className="mb-4 px-4 py-3 rounded-xl text-sm" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{msg}</div>}
