@@ -9,11 +9,9 @@ const LINKS = [
 ]
 
 /**
- * @param {{ variant?: 'dark' | 'light' | 'sidebar' }} props
- * dark = public login/register bottom bar
- * light = inside app main column
+ * @param {{ variant?: 'dark' | 'light' | 'sidebar', supportEmail?: string, supportPhone?: string }} props
  */
-export default function SiteFooter({ variant = 'dark' }) {
+export default function SiteFooter({ variant = 'dark', supportEmail = '', supportPhone = '' }) {
   const isDark = variant === 'dark'
   const isLight = variant === 'light'
 
@@ -46,6 +44,13 @@ export default function SiteFooter({ variant = 'dark' }) {
               Synapse EduCore
             </div>
             <div className="text-[10px] opacity-60 truncate">School management, made simple</div>
+            {(supportEmail || supportPhone) && (
+              <div className="text-[10px] opacity-80 mt-0.5 truncate">
+                {supportEmail && <span>{supportEmail}</span>}
+                {supportEmail && supportPhone && <span> · </span>}
+                {supportPhone && <span>{supportPhone}</span>}
+              </div>
+            )}
           </div>
         </div>
 

@@ -43,6 +43,11 @@ const {
   listAllInvoices,
 } = require('../controllers/paymentController');
 
+const {
+  getSiteContentCeo,
+  updateSiteContentCeo,
+} = require('../controllers/siteContentController');
+
 const { requireCeoAuth, loginRateLimit } = require('../middleware/auth');
 
 router.post('/login', loginRateLimit, ceoLogin);
@@ -97,5 +102,9 @@ router.get('/payments', listAllPayments);
 router.patch('/payments/:id/approve', approvePayment);
 router.patch('/payments/:id/reject', rejectPayment);
 router.get('/invoices', listAllInvoices);
+
+// Public legal / contact pages (CEO editable)
+router.get('/site-content', getSiteContentCeo);
+router.patch('/site-content', updateSiteContentCeo);
 
 module.exports = router;

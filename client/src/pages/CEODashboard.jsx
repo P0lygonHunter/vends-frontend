@@ -51,6 +51,10 @@ export default function CEODashboard() {
   const [paymentMethods, setPaymentMethods] = useState([])
   const [paymentsLoading, setPaymentsLoading] = useState(false)
   const [proofPreview, setProofPreview] = useState(null)
+  const [siteContentForm, setSiteContentForm] = useState(null)
+  const [siteContentLoading, setSiteContentLoading] = useState(false)
+  const [siteContentSaving, setSiteContentSaving] = useState(false)
+  const [siteContentMsg, setSiteContentMsg] = useState('')
   const [methodForm, setMethodForm] = useState({
     type: 'jazzcash', label: '', accountDetail: '', accountTitle: '', instructions: '', isActive: true
   })
@@ -122,6 +126,7 @@ export default function CEODashboard() {
     if (activePage === 'plan-access') fetchPlanAccess()
     if (activePage === 'storage') fetchPlatformStorage()
     if (activePage === 'modules') fetchPlatformModules()
+    if (activePage === 'site-content') fetchSiteContent()
   }, [activePage])
 
   const fmtMb = (bytes) => {
@@ -840,6 +845,37 @@ export default function CEODashboard() {
     }
   }
 
+
+  const fetchSiteContent = async () => {
+    try {
+      setSiteContentLoading(true)
+      setSiteContentMsg('')
+      const res = await axios.get(`${API_BASE_URL}/ceo/site-content`)
+      setSiteContentForm(res.data.content || null)
+    } catch (err) {
+      setSiteContentMsg(err.response?.data?.error || 'Failed to load site content')
+      setSiteContentForm(null)
+    } finally {
+      setSiteContentLoading(false)
+    }
+  }
+
+  const saveSiteContent = async () => {
+    if (!siteContentForm) return
+    try {
+      setSiteContentSaving(true)
+      setSiteContentMsg('')
+      const res = await axios.patch(`${API_BASE_URL}/ceo/site-content`, siteContentForm)
+      setSiteContentForm(res.data.content || siteContentForm)
+      setSiteContentMsg(res.data.message || 'Saved')
+      showToast('Site content saved')
+    } catch (err) {
+      setSiteContentMsg(err.response?.data?.error || 'Save failed')
+    } finally {
+      setSiteContentSaving(false)
+    }
+  }
+
   const handleApprovePayment = async (id) => {
     try {
       await axios.patch(`${API_BASE_URL}/admin/payments/${id}/approve`)
@@ -1071,6 +1107,11 @@ export default function CEODashboard() {
       id: 'pricing',
       icon: '💰',
       label: 'Pricing'
+    },
+    {
+      id: 'site-content',
+      icon: '📄',
+      label: 'Site & Legal'
     },
     {
       id: 'storage',
@@ -2345,6 +2386,84 @@ export default function CEODashboard() {
 
 
               {/* PRICING */}
+
+              {activePage === 'site-content' && (
+                <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
+                  <h3 className="font-bold text-base mb-1">Site contact & legal pages</h3>
+                  <p className="text-xs mb-5" style={{ color: '#94a3b8' }}>
+                    Changes appear on public pages: /about, /privacy, /terms, /refund, /contact.
+                    In body text you may type {'{{supportEmail}}'} and {'{{supportPhone}}'} — they are replaced automatically.
+                  </p>
+                  {siteContentLoading && <div className="text-sm text-slate-400 mb-4">Loading…</div>}
+                  {siteContentMsg && (
+                    <div className="mb-4 px-4 py-3 rounded-xl text-sm font-semibold" style={{ background: String(siteContentMsg).toLowerCase().includes('fail') ? '#fef2f2' : '#ecfdf5', color: String(siteContentMsg).toLowerCase().includes('fail') ? '#dc2626' : '#047857' }}>
+                      {siteContentMsg}
+                    </div>
+                  )}
+                  {siteContentForm && (
+                    <div className="flex flex-col gap-5">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                          <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Support email</label>
+                          <input
+                            value={siteContentForm.supportEmail || ''}
+                            onChange={(e) => setSiteContentForm((f) => ({ ...f, supportEmail: e.target.value }))}
+                            className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none"
+                            style={{ borderColor: '#e2e8f0' }}
+                            placeholder="support@yourdomain.com"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Support phone / WhatsApp</label>
+                          <input
+                            value={siteContentForm.supportPhone || ''}
+                            onChange={(e) => setSiteContentForm((f) => ({ ...f, supportPhone: e.target.value }))}
+                            className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none"
+                            style={{ borderColor: '#e2e8f0' }}
+                            placeholder="+92-3xx-xxxxxxx"
+                          />
+                        </div>
+                      </div>
+                      {[
+                        ['about', 'About Us'],
+                        ['privacy', 'Privacy Policy'],
+                        ['terms', 'Terms of Service'],
+                        ['refund', 'Cancellation & Refund'],
+                        ['contact', 'Contact Us'],
+                      ].map(([k, label]) => (
+                        <div key={k} className="p-4 rounded-2xl border" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+                          <div className="font-bold text-sm mb-3">{label}</div>
+                          <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Title</label>
+                          <input
+                            value={siteContentForm[`${k}Title`] || ''}
+                            onChange={(e) => setSiteContentForm((f) => ({ ...f, [`${k}Title`]: e.target.value }))}
+                            className="w-full px-4 py-2 rounded-xl border text-sm outline-none mb-3"
+                            style={{ borderColor: '#e2e8f0', background: '#fff' }}
+                          />
+                          <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Body (blank line = new paragraph)</label>
+                          <textarea
+                            rows={8}
+                            value={siteContentForm[`${k}Body`] || ''}
+                            onChange={(e) => setSiteContentForm((f) => ({ ...f, [`${k}Body`]: e.target.value }))}
+                            className="w-full px-4 py-3 rounded-xl border text-sm outline-none font-mono"
+                            style={{ borderColor: '#e2e8f0', background: '#fff' }}
+                          />
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        disabled={siteContentSaving}
+                        onClick={saveSiteContent}
+                        className="px-6 py-3 rounded-xl text-white text-sm font-bold self-start"
+                        style={{ background: '#0284c7', opacity: siteContentSaving ? 0.7 : 1 }}
+                      >
+                        {siteContentSaving ? 'Saving…' : 'Save site content'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {activePage === 'pricing' && (
                 <div className="max-w-3xl">
                   <div className="bg-white rounded-2xl border p-8" style={{ borderColor: '#e2e8f0' }}>
