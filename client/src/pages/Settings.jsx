@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Sidebar from '../components/Sidebar'
 import TrialBadge from '../components/TrialBadge'
 import PromoOfferBar from '../components/PromoOfferBar'
 import axios from 'axios'
 import API_BASE_URL from '../config/api'
+import { ThemeAppearanceCard } from '../theme.jsx'
 
 export default function Settings() {
   const schoolId = localStorage.getItem('schoolId')
@@ -255,7 +256,7 @@ export default function Settings() {
   return (
     <div
       className="flex min-h-screen"
-      style={{ background: '#f8fafc' }}
+      style={{ background: 'var(--app-bg)' }}
     >
       <Sidebar schoolName={form.schoolName} />
 
@@ -271,10 +272,11 @@ export default function Settings() {
         ══════════════════════════════════ */}
 
         <div
-          className="flex items-center gap-4 px-8 bg-white"
+          className="flex items-center gap-4 px-8"
           style={{
             height: '68px',
-            borderBottom: '1px solid #e2e8f0',
+            borderBottom: '1px solid var(--app-border)',
+            background: 'var(--app-header)',
             position: 'sticky',
             top: 0,
             zIndex: 50
@@ -716,6 +718,55 @@ export default function Settings() {
                 {passwordSaving ? 'Updating…' : 'Change password'}
               </button>
             </div>
+          </div>
+
+          {/* Appearance */}
+          <div className="mt-8">
+            <ThemeAppearanceCard />
+          </div>
+
+          {/* Data deletion request */}
+          <div className="mt-8 rounded-2xl border p-6" style={{ borderColor: '#fecaca', background: 'var(--app-card)' }}>
+            <h3 className="font-bold text-base mb-1" style={{ color: 'var(--app-text)' }}>Data & account deletion</h3>
+            <p className="text-xs mb-4" style={{ color: 'var(--app-muted)' }}>
+              Request permanent deletion of this school account and operational data. CEO must approve.
+              This is not instant. Invoices may be retained in anonymized form for records.
+            </p>
+            {deletionStatus && (
+              <div className="mb-3 px-3 py-2 rounded-xl text-xs font-semibold" style={{ background: '#fff7ed', color: '#c2410c' }}>
+                Current request: {deletionStatus}
+              </div>
+            )}
+            <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Reason (optional)</label>
+            <input
+              value={deletionReason}
+              onChange={(e) => setDeletionReason(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none mb-3"
+              style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
+              placeholder="Why are you requesting deletion?"
+            />
+            <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Type school name to confirm</label>
+            <input
+              value={deletionConfirm}
+              onChange={(e) => setDeletionConfirm(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none mb-3"
+              style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
+              placeholder={form.schoolName || 'School name'}
+            />
+            {deletionMsg && (
+              <div className="mb-3 text-sm font-semibold" style={{ color: deletionMsg.includes('fail') || deletionMsg.includes('Unable') ? '#dc2626' : '#047857' }}>
+                {deletionMsg}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={deletionBusy}
+              onClick={submitDeletionRequest}
+              className="px-6 py-3 rounded-xl text-white text-sm font-bold disabled:opacity-50"
+              style={{ background: '#dc2626' }}
+            >
+              {deletionBusy ? 'Submitting…' : 'Request account deletion'}
+            </button>
           </div>
 
         </div>

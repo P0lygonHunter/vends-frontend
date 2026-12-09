@@ -141,7 +141,7 @@ export default function Dashboard() {
 
   return (
     <>
-    <div className="flex min-h-screen" style={{background:'#f8fafc'}}>
+    <div className="flex min-h-screen" style={{background:'var(--app-bg)'}}>
       <Sidebar schoolName={schoolName} />
 
       <div className="app-main flex flex-col min-w-0" style={{flex:1}}>

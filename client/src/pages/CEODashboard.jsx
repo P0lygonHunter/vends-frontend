@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import API_BASE_URL from '../config/api'
+import { ThemeAppearanceCard } from '../theme.jsx'
 
 export default function CEODashboard() {
   const [schoolList, setSchoolList] = useState([])
@@ -55,6 +56,8 @@ export default function CEODashboard() {
   const [siteContentLoading, setSiteContentLoading] = useState(false)
   const [siteContentSaving, setSiteContentSaving] = useState(false)
   const [siteContentMsg, setSiteContentMsg] = useState('')
+  const [deletionRequests, setDeletionRequests] = useState([])
+  const [deletionReqLoading, setDeletionReqLoading] = useState(false)
   const [methodForm, setMethodForm] = useState({
     type: 'jazzcash', label: '', accountDetail: '', accountTitle: '', instructions: '', isActive: true
   })
@@ -127,6 +130,7 @@ export default function CEODashboard() {
     if (activePage === 'storage') fetchPlatformStorage()
     if (activePage === 'modules') fetchPlatformModules()
     if (activePage === 'site-content') fetchSiteContent()
+    if (activePage === 'deletion-requests') fetchDeletionRequests()
   }, [activePage])
 
   const fmtMb = (bytes) => {
@@ -1114,6 +1118,11 @@ export default function CEODashboard() {
       label: 'Site & Legal'
     },
     {
+      id: 'deletion-requests',
+      icon: '🗑️',
+      label: 'Data Deletion'
+    },
+    {
       id: 'storage',
       icon: '💾',
       label: 'Storage'
@@ -1387,6 +1396,7 @@ export default function CEODashboard() {
 
               {/* OVERVIEW */}
               {activePage === 'overview' && (
+
                 <div>
 
                   {/* STATS */}
@@ -2386,6 +2396,60 @@ export default function CEODashboard() {
 
 
               {/* PRICING */}
+
+
+              {activePage === 'deletion-requests' && (
+                <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
+                  <h3 className="font-bold text-base mb-1">School data deletion requests</h3>
+                  <p className="text-xs mb-5" style={{ color: '#94a3b8' }}>
+                    Schools request deletion from Settings. Approve locks the school and schedules purge in 14 days.
+                  </p>
+                  {deletionReqLoading ? (
+                    <div className="text-slate-400 text-sm">Loading…</div>
+                  ) : deletionRequests.length === 0 ? (
+                    <div className="text-slate-400 text-sm">No deletion requests yet.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-sm">
+                        <thead>
+                          <tr style={{ background: '#f8fafc' }}>
+                            {['School', 'Email', 'Reason', 'Status', 'Date', 'Action'].map((h) => (
+                              <th key={h} className="text-left px-3 py-2 text-xs font-bold uppercase" style={{ color: '#94a3b8' }}>{h}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {deletionRequests.map((r) => (
+                            <tr key={r._id} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                              <td className="px-3 py-3 font-semibold">{r.schoolName}</td>
+                              <td className="px-3 py-3 text-xs" style={{ color: '#64748b' }}>{r.schoolEmail}</td>
+                              <td className="px-3 py-3 text-xs max-w-[200px] truncate">{r.reason || '—'}</td>
+                              <td className="px-3 py-3">
+                                <span className="px-2 py-1 rounded-full text-xs font-bold capitalize" style={{
+                                  background: r.status === 'pending' ? '#fff7ed' : r.status === 'approved' ? '#ecfdf5' : '#fef2f2',
+                                  color: r.status === 'pending' ? '#c2410c' : r.status === 'approved' ? '#059669' : '#dc2626',
+                                }}>{r.status}</span>
+                                {r.scheduledPurgeAt && (
+                                  <div className="text-[10px] mt-1" style={{ color: '#94a3b8' }}>Purge {new Date(r.scheduledPurgeAt).toLocaleDateString()}</div>
+                                )}
+                              </td>
+                              <td className="px-3 py-3 text-xs" style={{ color: '#64748b' }}>{r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</td>
+                              <td className="px-3 py-3">
+                                {r.status === 'pending' && (
+                                  <div className="flex gap-2">
+                                    <button type="button" onClick={() => handleApproveDeletion(r._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#059669' }}>Approve</button>
+                                    <button type="button" onClick={() => handleRejectDeletion(r._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#fef2f2', color: '#dc2626' }}>Reject</button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {activePage === 'site-content' && (
                 <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>

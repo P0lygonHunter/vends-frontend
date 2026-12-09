@@ -108,3 +108,37 @@ input[type=number] {
   -moz-appearance: textfield;
   appearance: textfield;
 }
+
+
+/* APP THEME VARS */
+:root {
+  --app-bg: #f8fafc;
+  --app-card: #ffffff;
+  --app-text: #0f172a;
+  --app-muted: #64748b;
+  --app-border: #e2e8f0;
+  --app-chip-bg: #f1f5f9;
+  --app-header: #ffffff;
+  --app-input-bg: #ffffff;
+}
+
+html.dark {
+  --app-bg: #0b1220;
+  --app-card: #111827;
+  --app-text: #e2e8f0;
+  --app-muted: #94a3b8;
+  --app-border: #1e293b;
+  --app-chip-bg: #1e293b;
+  --app-header: #0f172a;
+  --app-input-bg: #0f172a;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background: var(--app-bg);
+  color: var(--app-text);
+}
+
+html.dark .app-main {
+  background: var(--app-bg);
+}

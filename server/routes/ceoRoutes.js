@@ -48,6 +48,12 @@ const {
   updateSiteContentCeo,
 } = require('../controllers/siteContentController');
 
+const {
+  listDeletionRequestsCeo,
+  approveDeletionRequestCeo,
+  rejectDeletionRequestCeo,
+} = require('../controllers/deletionController');
+
 const { requireCeoAuth, loginRateLimit } = require('../middleware/auth');
 
 router.post('/login', loginRateLimit, ceoLogin);
@@ -106,5 +112,9 @@ router.get('/invoices', listAllInvoices);
 // Public legal / contact pages (CEO editable)
 router.get('/site-content', getSiteContentCeo);
 router.patch('/site-content', updateSiteContentCeo);
+
+router.get('/deletion-requests', listDeletionRequestsCeo);
+router.patch('/deletion-requests/:id/approve', approveDeletionRequestCeo);
+router.patch('/deletion-requests/:id/reject', rejectDeletionRequestCeo);
 
 module.exports = router;

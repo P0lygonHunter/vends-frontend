@@ -18,6 +18,10 @@ const {
   unregisterFcmToken,
 } = require('../controllers/schoolController');
 const { requireSchoolAuth, requireSchoolScope, loginRateLimit } = require('../middleware/auth');
+const {
+  getSchoolDeletionRequest,
+  createSchoolDeletionRequest,
+} = require('../controllers/deletionController');
 
 // Public auth
 router.post('/register-school', loginRateLimit, registerSchool);
@@ -34,6 +38,8 @@ router.patch('/v-service/:id/read', markVServiceRead);
 router.patch('/update/:id', requireSchoolScope, updateSchool);
 router.patch('/change-password/:id', requireSchoolScope, changePassword);
 router.patch('/change-email', changeEmail);
+router.get('/deletion-request', getSchoolDeletionRequest);
+router.post('/deletion-request', createSchoolDeletionRequest);
 router.post('/fcm-token', registerFcmToken);
 router.delete('/fcm-token', unregisterFcmToken);
 
