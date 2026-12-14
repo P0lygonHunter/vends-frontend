@@ -3398,12 +3398,15 @@ Promo label</label>
                         <input
                           type={showCurrentPassword ? 'text' : 'password'}
                           value={currentPassword}
-                          onChange={(e) => setCurrentPassword(e.target.value)} autoComplete="new-password" name="ceo_cur_pw_nofill" data-lpignore="true" data-1p-ignore="true" readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
-                          placeholder="Enter current password"
+                          onChange={(e) => setCurrentPassword(e.target.value)}
                           autoComplete="new-password"
-                          name="ceo-security-current-password"
-                          id="ceo-security-current-password"
+                          name="ceo_cur_pw_nofill"
                           data-lpignore="true"
+                          data-1p-ignore="true"
+                          readOnly
+                          onFocus={(e) => e.target.removeAttribute('readOnly')}
+                          placeholder="Enter current password"
+                          id="ceo-security-current-password"
                           data-form-type="other"
                           className="w-full px-4 py-3 pr-12 rounded-xl border-2 text-sm outline-none focus:border-red-500 transition-all"
                           style={{ borderColor: '#e2e8f0' }}
@@ -3445,12 +3448,15 @@ Promo label</label>
                         <input
                           type={showNewPassword ? 'text' : 'password'}
                           value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" name="ceo_new_pw_nofill" data-lpignore="true" data-1p-ignore="true" readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
-                          placeholder="At least 12 characters"
+                          onChange={(e) => setNewPassword(e.target.value)}
                           autoComplete="new-password"
-                          name="ceo-security-new-password"
-                          id="ceo-security-new-password"
+                          name="ceo_new_pw_nofill"
                           data-lpignore="true"
+                          data-1p-ignore="true"
+                          readOnly
+                          onFocus={(e) => e.target.removeAttribute('readOnly')}
+                          placeholder="At least 12 characters"
+                          id="ceo-security-new-password"
                           data-form-type="other"
                           className="w-full px-4 py-3 pr-12 rounded-xl border-2 text-sm outline-none focus:border-red-500 transition-all"
                           style={{ borderColor: '#e2e8f0' }}
@@ -3492,12 +3498,15 @@ Promo label</label>
                         <input
                           type={showConfirmPassword ? 'text' : 'password'}
                           value={confirmPassword}
-                          onChange={(e) => setConfirmPassword(e.target.value)} autoComplete="new-password" name="ceo_confirm_pw_nofill" data-lpignore="true" data-1p-ignore="true" readOnly onFocus={(e) => e.target.removeAttribute('readOnly')}
-                          placeholder="Re-enter new password"
+                          onChange={(e) => setConfirmPassword(e.target.value)}
                           autoComplete="new-password"
-                          name="ceo-security-confirm-password"
-                          id="ceo-security-confirm-password"
+                          name="ceo_confirm_pw_nofill"
                           data-lpignore="true"
+                          data-1p-ignore="true"
+                          readOnly
+                          onFocus={(e) => e.target.removeAttribute('readOnly')}
+                          placeholder="Re-enter new password"
+                          id="ceo-security-confirm-password"
                           data-form-type="other"
                           className="w-full px-4 py-3 pr-12 rounded-xl border-2 text-sm outline-none focus:border-red-500 transition-all"
                           style={{ borderColor: '#e2e8f0' }}
