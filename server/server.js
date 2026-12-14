@@ -56,6 +56,7 @@ app.use((req, res, next) => {
 // Middleware — CORS before DB/auth
 const ALLOWED_ORIGINS = [
   'https://vends-frontend.vercel.app',
+  'https://synapseeducore.pages.dev',
   'http://localhost:5173',
   'http://localhost:3000',
 ];

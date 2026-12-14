@@ -2,12 +2,13 @@ import axios from 'axios'
 
 /**
  * API Configuration
- * Automatically uses Vercel URL in production, localhost in development
+ * Uses the configured API URL, with environment-specific defaults.
  */
 
-const API_BASE_URL = import.meta.env.PROD
-  ? 'https://vends-backend.vercel.app/api'
-  : 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD
+    ? 'https://synapse-educore.vercel.app/api'
+    : 'http://localhost:5000/api');
 
 axios.interceptors.request.use(config => {
   const isCeoRequest = /\/(ceo|admin)(\/|$)/.test(config.url || '');
