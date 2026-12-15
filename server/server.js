@@ -64,6 +64,8 @@ function isAllowedOrigin(origin) {
   if (!origin) return true;
   if (ALLOWED_ORIGINS.includes(origin)) return true;
   if (/^https:\/\/vends-frontend[\w-]*\.vercel\.app$/.test(origin)) return true;
+  // Cloudflare Pages production + preview deployments
+  if (/^https:\/\/[\w-]+\.pages\.dev$/.test(origin)) return true;
   return false;
 }
 const corsOptions = {

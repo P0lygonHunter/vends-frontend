@@ -3,6 +3,7 @@ const StudentDocument = require('../models/StudentDocument');
 const FeePayment = require('../models/FeePayment');
 const Message = require('../models/Message');
 const storage = require('../services/storageService');
+const r2 = require('../services/r2Service');
 
 exports.getStorageSummary = async (req, res) => {
   try {
@@ -53,9 +54,12 @@ exports.deleteStorageFile = async (req, res) => {
     let freed = 0;
 
     if (kind === 'document') {
-      const doc = await StudentDocument.findById(id).select('+fileData size schoolId');
+      const doc = await StudentDocument.findById(id).select('+fileData +storageKey size schoolId storageProvider');
       if (!doc || String(doc.schoolId) !== schoolId) return res.status(404).json({ error: 'Document not found.' });
       freed = Number(doc.size) > 0 ? Number(doc.size) : storage.byteLenOfString(doc.fileData);
+      if (doc.storageProvider === 'r2' && doc.storageKey) {
+        await r2.deleteObject(doc.storageKey);
+      }
       await StudentDocument.findByIdAndDelete(id);
     } else if (kind === 'fee_screenshot') {
       const pay = await FeePayment.findById(id);

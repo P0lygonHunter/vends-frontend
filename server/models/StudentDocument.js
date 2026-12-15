@@ -8,7 +8,12 @@ const StudentDocumentSchema = new mongoose.Schema({
   fileUrl: { type: String, default: '' },
   fileName: { type: String, default: '' },
   size: { type: Number, default: 0 },
-  mimeType: { type: String, default: '' }
-  ,fileData: { type: String, default: '', select: false }
+  mimeType: { type: String, default: '' },
+  /** Legacy: base64 / data-URL stored in Mongo when R2 is off */
+  fileData: { type: String, default: '', select: false },
+  /** R2 object key when storageProvider === 'r2' */
+  storageKey: { type: String, default: '', select: false },
+  storageProvider: { type: String, enum: ['mongo', 'r2'], default: 'mongo' },
 }, { timestamps: true });
+
 module.exports = mongoose.model('StudentDocument', StudentDocumentSchema);

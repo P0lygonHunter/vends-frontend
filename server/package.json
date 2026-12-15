@@ -20,6 +20,8 @@
     "mongoose": "^9.4.1",
     "nodemon": "^3.1.14",
     "nodemailer": "^6.9.16",
-    "firebase-admin": "^12.7.0"
+    "firebase-admin": "^12.7.0",
+    "@aws-sdk/client-s3": "^3.758.0",
+    "@aws-sdk/s3-request-presigner": "^3.758.0"
   }
 }
