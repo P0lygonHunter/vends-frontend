@@ -16,6 +16,10 @@
     {
       "path": "/api/health",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/internal/subscription-lifecycle",
+      "schedule": "0 */6 * * *"
     }
   ]
 }
