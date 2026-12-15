@@ -117,6 +117,33 @@ app.get('/api/internal/warmup', async (req, res) => {
   }
 });
 
+const { runSubscriptionLifecycle } = require('./services/subscriptionCron');
+
+/**
+ * Production cron target (cron-job.org / Vercel Cron / curl).
+ * GET + POST both allowed — external schedulers often use GET.
+ * Auth: header x-cron-secret OR query ?secret=  (must match CRON_SECRET env).
+ */
+async function subscriptionLifecycleHttp(req, res) {
+  const secret = process.env.CRON_SECRET || process.env.JWT_SECRET;
+  const got = req.get('x-cron-secret') || req.query.secret;
+  const isVercelCron = req.get('x-vercel-cron') === '1';
+  const secretOk = Boolean(secret && got && got === secret);
+  if (!secretOk && !isVercelCron) {
+    return res.status(401).json({ error: 'Unauthorized cron.' });
+  }
+  try {
+    const summary = await runSubscriptionLifecycle();
+    res.json({ ok: true, at: new Date().toISOString(), ...summary });
+  } catch (err) {
+    console.error('[subscription-lifecycle] http failed', err.message);
+    res.status(500).json({ error: err.message });
+  }
+}
+app.get('/api/internal/subscription-lifecycle', subscriptionLifecycleHttp);
+app.post('/api/internal/subscription-lifecycle', subscriptionLifecycleHttp);
+
+
 
 
 const ceoRoutes = require('./routes/ceoRoutes');
@@ -181,7 +208,7 @@ if (process.env.NODE_ENV !== 'production') app.get('/api/debug/db', requireCeoAu
 });
 
 
-const { runSubscriptionLifecycle } = require('./services/subscriptionCron');
+
 const CRON_MS = Math.max(60 * 60 * 1000, Number(process.env.SUBSCRIPTION_CRON_MS) || 6 * 60 * 60 * 1000);
 
 async function safeLifecycleTick() {
@@ -194,30 +221,6 @@ async function safeLifecycleTick() {
     console.error('[subscription-lifecycle] failed', err.message);
   }
 }
-
-/**
- * Production cron target (cron-job.org / Vercel Cron / curl).
- * GET + POST both allowed — external schedulers often use GET.
- * Auth: header x-cron-secret OR query ?secret=  (must match CRON_SECRET env).
- */
-async function subscriptionLifecycleHttp(req, res) {
-  const secret = process.env.CRON_SECRET || process.env.JWT_SECRET;
-  const got = req.get('x-cron-secret') || req.query.secret;
-  const isVercelCron = req.get('x-vercel-cron') === '1';
-  const secretOk = Boolean(secret && got && got === secret);
-  if (!secretOk && !isVercelCron) {
-    return res.status(401).json({ error: 'Unauthorized cron.' });
-  }
-  try {
-    const summary = await runSubscriptionLifecycle();
-    res.json({ ok: true, at: new Date().toISOString(), ...summary });
-  } catch (err) {
-    console.error('[subscription-lifecycle] http failed', err.message);
-    res.status(500).json({ error: err.message });
-  }
-}
-app.get('/api/internal/subscription-lifecycle', subscriptionLifecycleHttp);
-app.post('/api/internal/subscription-lifecycle', subscriptionLifecycleHttp);
 
 // Optional in-process timer (local / long-running host). Vercel serverless: use external cron.
 if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SUBSCRIPTION_CRON === 'true') {
