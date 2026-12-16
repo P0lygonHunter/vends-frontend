@@ -36,6 +36,9 @@ export default function Fees() {
   // Receipt preview
   const [receipt, setReceipt] = useState(null)
 
+  // Fee payment screenshot lightbox (same pattern as CEO subscription proof)
+  const [proofPreview, setProofPreview] = useState(null)
+
   // Parent portal link (for the admin to share with parents)
   const [linkCopied, setLinkCopied] = useState(false)
   const parentPortalLink = schoolId ? `${window.location.origin}/community/${schoolId}/register/parent` : ''
@@ -298,6 +301,40 @@ export default function Fees() {
           <div className="divide-y" style={{ borderColor: '#fde68a' }}>
             {pending.map(p => (
               <div key={p._id} className="p-4 flex flex-col sm:flex-row gap-4 items-start">
+                {/* Thumbnail proof — click opens in-page modal (CEO style) */}
+                <div className="shrink-0">
+                  {p.screenshot && String(p.screenshot).startsWith('data:image') ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setProofPreview({
+                          src: p.screenshot,
+                          student: p.studentId?.name || 'Student',
+                          roll: p.studentId?.rollNumber || '',
+                          ref: p.reference || '',
+                          amount: p.amount,
+                          method: p.method,
+                        })
+                      }
+                      className="block"
+                      title="View payment screenshot"
+                    >
+                      <img
+                        src={p.screenshot}
+                        alt="Payment proof"
+                        className="h-14 w-14 object-cover rounded-lg border hover:opacity-90 transition"
+                        style={{ borderColor: '#e2e8f0' }}
+                      />
+                    </button>
+                  ) : (
+                    <div
+                      className="h-14 w-14 rounded-lg border flex items-center justify-center text-[10px] text-center px-1"
+                      style={{ borderColor: '#e2e8f0', color: '#94a3b8', background: '#f8fafc' }}
+                    >
+                      No SS
+                    </div>
+                  )}
+                </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-medium text-sm">
                     {p.studentId?.name || 'Student'} {p.studentId?.rollNumber ? `(Roll: ${p.studentId.rollNumber})` : ''}
@@ -308,12 +345,10 @@ export default function Fees() {
                   <p className="text-xs text-slate-500 mt-0.5">
                     {p.feeRecordId?.feeType} · {p.feeRecordId?.month} · {new Date(p.paidAt || p.createdAt).toLocaleString()}
                   </p>
-                  {p.screenshot ? (
-                    <a href={p.screenshot} target="_blank" rel="noreferrer" className="text-xs text-sky-600 underline mt-1 inline-block">
-                      View screenshot
-                    </a>
-                  ) : (
-                    <span className="text-xs text-slate-400 mt-1 inline-block">No file on this record — check SE Community chat for receipt photo from parent</span>
+                  {!p.screenshot && (
+                    <span className="text-xs text-slate-400 mt-1 inline-block">
+                      No screenshot on this record — check SE Community chat if parent sent receipt there
+                    </span>
                   )}
                 </div>
                 <div className="flex gap-2 shrink-0">
@@ -614,6 +649,51 @@ export default function Fees() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payment screenshot lightbox — same page, CEO-style */}
+      {proofPreview && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4"
+          style={{ background: 'rgba(15,23,42,0.85)' }}
+          onClick={() => setProofPreview(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-auto p-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+            style={{ background: 'var(--app-card, #fff)', color: 'var(--app-text, #0f172a)' }}
+          >
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div>
+                <div className="font-bold text-sm">
+                  {proofPreview.student}
+                  {proofPreview.roll ? ` · Roll ${proofPreview.roll}` : ''}
+                </div>
+                <div className="text-xs font-mono mt-0.5" style={{ color: '#64748b' }}>
+                  {proofPreview.method}
+                  {proofPreview.ref ? ` · Ref: ${proofPreview.ref}` : ''}
+                  {proofPreview.amount != null ? ` · PKR ${Number(proofPreview.amount).toLocaleString()}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProofPreview(null)}
+                className="px-3 py-1.5 rounded-lg text-xs font-bold"
+                style={{ background: '#f1f5f9', color: '#475569' }}
+              >
+                Close
+              </button>
+            </div>
+            <img
+              src={proofPreview.src}
+              alt="Payment screenshot"
+              className="w-full rounded-xl border"
+              style={{ borderColor: '#e2e8f0' }}
+            />
           </div>
         </div>
       )}
