@@ -441,8 +441,8 @@ function MessagesPanel() {
               const checked = checkedIds.includes(id)
               return (
                 <button key={id} type="button" onClick={() => openContact(c)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left border-b hover:bg-slate-50"
-                  style={{ borderColor: '#f1f5f9', background: active ? '#e0f2fe' : checked ? '#f8fafc' : 'transparent' }}>
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-left border-b hover:bg-slate-50 ${active ? 'comm-contact-active' : ''}`}
+                  style={{ borderColor: 'var(--app-border)', background: active ? 'var(--brand-soft)' : checked ? 'var(--app-card-2)' : 'transparent', color: active ? 'var(--app-text)' : undefined }}>
                   {selectMode && <input type="checkbox" readOnly checked={checked} className="accent-sky-600" />}
                   <Avatar name={c.name} photo={c.photo} size={40} />
                   <div className="min-w-0 flex-1">

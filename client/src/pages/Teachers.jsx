@@ -109,19 +109,18 @@ export default function Teachers() {
   }
 
   return (
-    <div className="flex min-h-screen" style={{background:'#f8fafc'}}>
+    <div className="flex min-h-screen" style={{background:'var(--app-bg)'}}>
       <Sidebar schoolName={schoolName} />
 
       <div className="app-main" style={{flex:1}}>
         <div className="flex items-center gap-4 px-4 sm:px-8 bg-white sticky-topbar" style={{height:'68px', borderBottom:'1px solid #e2e8f0', position:'sticky', top:0, zIndex:50}}>
           <h2 className="flex-1 font-bold text-xl" style={{fontFamily:'Syne,sans-serif'}}>Teacher Management</h2>
 
-          <div className="flex items-center gap-3 px-4 py-2 rounded-xl"
-            style={{background:'#f1f5f9', border:'1.5px solid #e2e8f0'}}>
+          <div className="app-search-pill">
             <span>🔍</span>
             <input placeholder="Search teachers..."
               value={search} onChange={e => setSearch(e.target.value)}
-              className="bg-transparent outline-none text-sm w-48"/>
+              className="text-sm w-48"/>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end"><PromoOfferBar /><TrialBadge /></div>
@@ -169,7 +168,7 @@ export default function Teachers() {
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
                   <thead>
-                    <tr style={{background:'#f8fafc'}}>
+                    <tr style={{background:'var(--app-thead)'}}>
                       {['Teacher','Subject','Grades','Phone','Status','Actions'].map(h => (
                         <th key={h} className="text-left px-5 py-3 text-xs font-bold uppercase"
                           style={{color:'#94a3b8', letterSpacing:'0.8px', borderBottom:'1px solid #e2e8f0'}}>
@@ -222,13 +221,13 @@ export default function Teachers() {
                           <div className="flex gap-2">
                             <button onClick={() => openEdit(t)}
                               className="w-8 h-8 rounded-lg flex items-center justify-center text-sm"
-                              style={{background:'#f1f5f9'}}>
+                              style={{background:'var(--app-icon-btn)'}}>
                               ✏️
                             </button>
 
                             <button onClick={() => handleDelete(t._id)}
                               className="w-8 h-8 rounded-lg flex items-center justify-center text-sm"
-                              style={{background:'#f1f5f9'}}>
+                              style={{background:'var(--app-icon-btn)'}}>
                               🗑️
                             </button>
                           </div>

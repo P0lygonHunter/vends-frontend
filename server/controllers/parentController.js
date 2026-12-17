@@ -1,6 +1,7 @@
 const Parent = require('../models/Parent');
 const Student = require('../models/Student');
 const FeeRecord = require('../models/FeeRecord');
+const FeePayment = require('../models/FeePayment');
 const Notification = require('../models/Notification');
 const { findOrCreateConversation, postMessage, markMessagesRead, getChatCapabilitiesForSchool } = require('./chatController');
 const School = require('../models/School');
@@ -125,8 +126,25 @@ exports.getChildFees = async (req, res) => {
   try {
     const records = await FeeRecord.find({ schoolId: req.schoolId, studentId: req.params.studentId })
       .populate('studentId', 'name rollNumber')
-      .sort({ createdAt: -1 });
-    res.json(records);
+      .sort({ createdAt: -1 })
+      .lean();
+    const ids = records.map((r) => r._id);
+    const pending = ids.length
+      ? await FeePayment.find({
+          feeRecordId: { $in: ids },
+          status: 'Pending Verification',
+        }).select('feeRecordId amount method reference createdAt').lean()
+      : [];
+    const pendingByFee = {};
+    for (const pmt of pending) {
+      const k = String(pmt.feeRecordId);
+      if (!pendingByFee[k]) pendingByFee[k] = pmt;
+    }
+    const out = records.map((r) => ({
+      ...r,
+      pendingPayment: pendingByFee[String(r._id)] || null,
+    }));
+    res.json(out);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

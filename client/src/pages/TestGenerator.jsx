@@ -220,7 +220,7 @@ export default function TestGenerator() {
 
 
 return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#f8fafc', color: '#1e293b', fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: 'var(--app-bg)', color: 'var(--app-text)', fontFamily: 'Inter, system-ui, sans-serif' }}>
         
         {/* Fixed sidebar (drawer on mobile via Sidebar component) */}
         <div className="no-print">
@@ -245,6 +245,10 @@ return (
             }
             .vends-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); padding: 16px; margin-bottom: 16px; }
             .vends-input { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; width: 100%; box-sizing: border-box; transition: border 0.2s; background: #fff; color: #000; }
+            html[data-scheme="dark"] .vends-card { background: var(--app-card) !important; border-color: var(--app-border) !important; color: var(--app-text) !important; }
+            html[data-scheme="dark"] .vends-input { background: var(--app-input-bg) !important; color: var(--app-text) !important; border-color: var(--app-border) !important; }
+            html[data-scheme="dark"] .no-print[style] { }
+
             .vends-input:focus { border-color: #0284c7; outline: none; }
             .vends-label { font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 4px; display: block; }
             .vends-btn { background: #0284c7; color: #fff; padding: 8px 14px; border: none; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: background 0.2s; }
@@ -262,7 +266,7 @@ return (
             )}
             
             
-            <div className="no-print" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 14, marginBottom: 16 }}>
+            <div className="no-print" style={{ background: 'var(--app-card)', border: '1px solid var(--app-border)', borderRadius: 12, padding: 14, marginBottom: 16, color: 'var(--app-text)' }}>
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8, color: '#0f172a' }}>Paper template (Standard / Premium)</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {[
@@ -296,7 +300,7 @@ return (
               </p>
             </div>
 
-            <div className="no-print" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 14, marginBottom: 16 }}>
+            <div className="no-print" style={{ background: 'var(--app-card)', border: '1px solid var(--app-border)', borderRadius: 12, padding: 14, marginBottom: 16, color: 'var(--app-text)' }}>
               <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 8 }}>Logo & watermark (optional)</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
                 <label style={{ fontSize: 12 }}>Header logo<br/><input type="file" accept="image/*,.svg" onChange={handleLogoFile} disabled={readOnly} /></label>

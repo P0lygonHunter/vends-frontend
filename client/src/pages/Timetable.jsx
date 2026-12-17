@@ -218,7 +218,7 @@ export default function Timetable() {
           <div className="tt-grid overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: '#e2e8f0' }}>
             <table className="w-full min-w-[900px] border-collapse text-sm">
               <thead>
-                <tr style={{ background: '#f8fafc' }}>
+                <tr style={{ background: 'var(--app-thead)' }}>
                   <th className="p-3 text-left font-bold text-slate-600 border-b" style={{ borderColor: '#e2e8f0', width: 140 }}>TIME / PERIOD</th>
                   {DAYS.map((d) => (
                     <th key={d} className="p-3 text-center font-bold text-slate-700 border-b border-l" style={{ borderColor: '#e2e8f0' }}>{d.toUpperCase()}</th>

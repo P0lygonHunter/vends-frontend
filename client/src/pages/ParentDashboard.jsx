@@ -283,6 +283,10 @@ export default function ParentDashboard() {
       if (selectedStudent) await openChild(selectedStudent)
       await loadChildren()
       if (data.status === 'Completed') setReceipt(data)
+      else if (data.status === 'Pending Verification') {
+        setError('')
+        // Stay on fees list — row shows Pending verification instead of Pay Fee
+      }
       setPayTarget(null)
       setPayForm(paymentBlank)
     } catch (err) {
@@ -472,7 +476,15 @@ export default function ParentDashboard() {
                             Balance: PKR {Number(fee.balance || 0).toLocaleString()} · {fee.status || ''}
                           </div>
                         </div>
-                        {Number(fee.balance) > 0 && (
+                        {fee.pendingPayment ? (
+                          <span
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0"
+                            style={{ background: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74' }}
+                            title={fee.pendingPayment.reference ? `Ref: ${fee.pendingPayment.reference}` : 'Awaiting school verification'}
+                          >
+                            Pending verification
+                          </span>
+                        ) : Number(fee.balance) > 0 ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -484,7 +496,7 @@ export default function ParentDashboard() {
                           >
                             Pay Fee
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     ))}
                   </div>
