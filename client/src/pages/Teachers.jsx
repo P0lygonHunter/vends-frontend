@@ -116,11 +116,15 @@ export default function Teachers() {
         <div className="flex items-center gap-4 px-4 sm:px-8 bg-white sticky-topbar" style={{height:'68px', borderBottom:'1px solid #e2e8f0', position:'sticky', top:0, zIndex:50}}>
           <h2 className="flex-1 font-bold text-xl" style={{fontFamily:'Syne,sans-serif'}}>Teacher Management</h2>
 
-          <div className="app-search-pill">
-            <span>🔍</span>
-            <input placeholder="Search teachers..."
-              value={search} onChange={e => setSearch(e.target.value)}
-              className="text-sm w-48"/>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <input
+              placeholder="Search teachers..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              className="w-52 pl-8 pr-3 py-2 rounded-xl border text-sm"
+              style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
+            />
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-end"><PromoOfferBar /><TrialBadge /></div>

@@ -414,7 +414,7 @@ function MessagesPanel() {
           </div>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="w-full pl-8 pr-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="w-full pl-8 pr-3 py-2 rounded-xl border text-sm" style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }} />
           </div>
           <div className="flex gap-1">
             <button type="button" onClick={() => { setSelectMode((v) => !v); setCheckedIds([]); setBulkMsg(''); setBulkErr('') }}

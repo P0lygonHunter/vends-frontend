@@ -339,7 +339,7 @@ return (
                         <span className="vends-label">Select Active Section to Edit & Customize Instruction Heading Line:</span>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             {sections.map((sec) => (
-                                <div key={sec.id} style={{ display: 'flex', gap: '8px', alignItems: 'center', background: '#fff', padding: '8px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                                <div key={sec.id} style={{ display: 'flex', gap: '8px', alignItems: 'center', background: 'var(--app-card)', padding: '8px', borderRadius: '6px', border: '1px solid var(--app-border)' }}>
                                     <input type="radio" checked={parseInt(selectedSectionId) === sec.id} onChange={() => setSelectedSectionId(sec.id)} name="activeSectionRadio" />
                                     <span style={{ fontSize: '11px', fontWeight: 'bold', minWidth: '60px', textTransform: 'uppercase', color: '#475569' }}>[{sec.type}]</span>
                                     <input type="text" value={sec.heading} onChange={(e) => updateSectionMeta(sec.id, 'heading', e.target.value)} className="vends-input" style={{ fontSize: '12px', padding: '5px 8px' }} />
@@ -405,7 +405,7 @@ return (
                     <button type="button" onClick={() => window.print()} className="vends-btn no-print" style={{ width: '100%', padding: '14px', fontSize: '16px', background: '#0f172a', marginBottom: '25px' }}>🖨️ Execute Print Commands</button>
                 </div>
 
-                <div className="printable-paper-area" style={{ background: '#fff', padding: '30px', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', overflow: 'visible' }}>
+                <div className="printable-paper-area" style={{ background: 'var(--app-card)', padding: '30px', borderRadius: '8px', border: '1px solid #cbd5e1', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)', overflow: 'visible' }}>
                     {wmMode === 'text' && meta.schoolName && (
                       <div className="tg-watermark" aria-hidden><span>{meta.schoolName}</span></div>
                     )}

@@ -2928,7 +2928,7 @@ Promo label</label>
                                 ]
                                 const keys = [...order.filter((k) => planAccessForm.features?.[k]), ...Object.keys(planAccessForm.features || {}).filter((k) => !order.includes(k)).sort()]
                                 return keys.map((feat, i) => (
-                                  <tr key={feat} style={{ borderTop: '1px solid #e2e8f0', background: i % 2 ? 'var(--app-card-2)' : '#fff' }}>
+                                  <tr key={feat} style={{ borderTop: '1px solid var(--app-border)', background: i % 2 ? 'var(--app-card-2)' : 'var(--app-card)' }}>
                                     <td className="px-4 py-2.5">
                                       <div className="font-medium text-slate-800">{LABELS[feat] || feat}</div>
                                       <div className="text-[10px] font-mono text-slate-400">{feat}</div>
