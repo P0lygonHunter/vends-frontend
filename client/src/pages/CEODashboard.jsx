@@ -3175,7 +3175,7 @@ Promo label</label>
                       </div>
                     )}
 
-                    <div className="rounded-2xl p-5 mb-4" style={{ background: '#f0f9ff', border: '1px solid #bae6fd' }}>
+                    <div className="rounded-2xl p-5 mb-4" style={{ background: 'var(--app-card-2)', border: '1px solid var(--app-border)' }}>
                       <h4 className="font-bold text-sm mb-3">Bulk set — all schools</h4>
                       <label className="block text-xs font-bold text-slate-500 mb-1">Included MB (base for every school)</label>
                       <input
@@ -3183,8 +3183,8 @@ Promo label</label>
                         min={0}
                         value={bulkIncludedMb}
                         onChange={(e) => setBulkIncludedMb(e.target.value)}
-                        className="w-full max-w-xs mb-3 px-3 py-2 rounded-xl border text-sm bg-white"
-                        style={{ borderColor: '#e2e8f0' }}
+                        className="w-full max-w-xs mb-3 px-3 py-2 rounded-xl border text-sm"
+                        style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
                       />
                       <label className="flex items-center gap-2 text-sm mb-4 cursor-pointer">
                         <input
