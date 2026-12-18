@@ -14,7 +14,6 @@ body {
   color: var(--app-text, #1c1917);
 }
 
-/* Desktop school panel: fixed sidebar offset */
 :root {
   --sidebar-w: 260px;
   --grace-banner-h: 0px;
@@ -39,7 +38,6 @@ body {
   }
 }
 
-/* Brand + cream default scheme (warm workspace) */
 :root,
 html[data-scheme="cream"],
 html.scheme-cream {
@@ -59,10 +57,14 @@ html.scheme-cream {
   --app-header: #fffcf7;
   --app-input-bg: #ffffff;
   --app-chip-bg: #f5f0e8;
+  --app-thead: #f8fafc;
+  --app-row-hover: #f1f5f9;
+  --app-search-bg: #ffffff;
+  --app-icon-btn: #f1f5f9;
+  --app-icon-btn-text: #334155;
   color-scheme: light;
 }
 
-/* Soft blue scheme */
 html[data-scheme="sky"],
 html.scheme-sky {
   --brand: #0284c7;
@@ -81,10 +83,40 @@ html.scheme-sky {
   --app-header: #ffffff;
   --app-input-bg: #ffffff;
   --app-chip-bg: #e0f2fe;
+  --app-thead: #f0f9ff;
+  --app-row-hover: #e0f2fe;
+  --app-search-bg: #ffffff;
+  --app-icon-btn: #e2e8f0;
+  --app-icon-btn-text: #334155;
   color-scheme: light;
 }
 
-/* Soft elevated cards */
+html[data-scheme="dark"],
+html.scheme-dark {
+  --brand: #38bdf8;
+  --brand-dark: #0ea5e9;
+  --brand-deep: #7dd3fc;
+  --brand-soft: #0c4a6e;
+  --brand-softer: #082f49;
+  --surface: #111827;
+  --page: #0b1220;
+  --app-bg: #0b1220;
+  --app-card: #111827;
+  --app-card-2: #1e293b;
+  --app-text: #f8fafc;
+  --app-muted: #94a3b8;
+  --app-border: #334155;
+  --app-header: #0f172a;
+  --app-input-bg: #0f172a;
+  --app-chip-bg: #1e293b;
+  --app-thead: #1e293b;
+  --app-row-hover: #1e293b;
+  --app-search-bg: #1e293b;
+  --app-icon-btn: #334155;
+  --app-icon-btn-text: #f1f5f9;
+  color-scheme: dark;
+}
+
 .brand-card {
   background: var(--app-card);
   border: 1px solid var(--app-border);
@@ -92,8 +124,8 @@ html.scheme-sky {
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(2, 132, 199, 0.06);
 }
 
-.brand-card:hover {
-  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.05), 0 12px 28px rgba(2, 132, 199, 0.10);
+html[data-scheme="dark"] .brand-card {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
 .brand-btn {
@@ -126,51 +158,165 @@ input:focus, select:focus, textarea:focus {
   padding: 4px 10px;
 }
 
+html[data-scheme="dark"] .brand-chip {
+  border-color: #0c4a6e;
+  color: #e0f2fe;
+}
+
 .app-main > header,
 .app-main .sticky-topbar {
   top: var(--grace-banner-h, 0px) !important;
 }
 
-/* Map common white surfaces to scheme cards (keep text dark) */
 .bg-white {
   background-color: var(--app-card) !important;
   color: var(--app-text);
 }
 .bg-slate-50,
 .bg-slate-100,
-.bg-gray-50 {
+.bg-gray-50,
+.bg-gray-100 {
   background-color: var(--app-card-2) !important;
 }
 
-/* Never force light text — remove dark-mode class if leftover */
-html.dark {
-  color-scheme: light;
-}
-html.dark body,
-html.dark .app-main {
+html[data-scheme="dark"] body,
+html[data-scheme="dark"] .app-main {
   background: var(--app-bg) !important;
   color: var(--app-text) !important;
 }
-/* Neutralize previous dark overrides so leftover .dark class cannot wash out text */
-html.dark .text-slate-900,
-html.dark .text-slate-800,
-html.dark .text-slate-700,
-html.dark .text-black {
-  color: #1c1917 !important;
+
+html[data-scheme="dark"] .text-slate-900,
+html[data-scheme="dark"] .text-slate-800,
+html[data-scheme="dark"] .text-slate-700,
+html[data-scheme="dark"] .text-gray-900,
+html[data-scheme="dark"] .text-gray-800,
+html[data-scheme="dark"] .text-black {
+  color: #f8fafc !important;
 }
-html.dark .text-slate-600,
-html.dark .text-slate-500,
-html.dark .text-slate-400 {
-  color: #57534e !important;
+
+html[data-scheme="dark"] .text-slate-600,
+html[data-scheme="dark"] .text-slate-500,
+html[data-scheme="dark"] .text-gray-600,
+html[data-scheme="dark"] .text-gray-500 {
+  color: #cbd5e1 !important;
 }
-html.dark .bg-white {
-  background-color: var(--app-card) !important;
+
+html[data-scheme="dark"] .text-slate-400,
+html[data-scheme="dark"] .text-gray-400 {
+  color: #94a3b8 !important;
+}
+
+html[data-scheme="dark"] .text-amber-900,
+html[data-scheme="dark"] .text-sky-900,
+html[data-scheme="dark"] .text-emerald-900 {
+  color: #e2e8f0 !important;
+}
+
+html[data-scheme="dark"] .bg-amber-50,
+html[data-scheme="dark"] .bg-sky-50,
+html[data-scheme="dark"] .bg-emerald-50,
+html[data-scheme="dark"] .bg-red-50,
+html[data-scheme="dark"] .bg-orange-50,
+html[data-scheme="dark"] .bg-blue-50 {
+  background-color: var(--app-card-2) !important;
+}
+
+html[data-scheme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+html[data-scheme="dark"] textarea,
+html[data-scheme="dark"] select {
+  background-color: var(--app-input-bg) !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+
+html[data-scheme="dark"] input::placeholder,
+html[data-scheme="dark"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+html[data-scheme="dark"] .border-slate-200,
+html[data-scheme="dark"] .border-slate-100,
+html[data-scheme="dark"] .border-gray-200,
+html[data-scheme="dark"] .border-gray-100 {
+  border-color: #334155 !important;
+}
+
+html[data-scheme="dark"] .divide-y > :not([hidden]) ~ :not([hidden]) {
+  border-color: #334155 !important;
+}
+
+html[data-scheme="dark"] table thead th {
+  color: #94a3b8 !important;
+  background-color: var(--app-thead) !important;
+}
+html[data-scheme="dark"] table tbody td {
+  color: #e2e8f0 !important;
+}
+
+html[data-scheme="dark"] .hover\:bg-slate-50:hover,
+html[data-scheme="dark"] .hover\:bg-gray-50:hover {
+  background-color: var(--app-row-hover) !important;
+}
+
+html[data-scheme="dark"] .comm-contact-active {
+  background: #0c4a6e !important;
+  color: #f8fafc !important;
+}
+html[data-scheme="dark"] .comm-contact-active span,
+html[data-scheme="dark"] .comm-contact-active .font-semibold {
+  color: #f8fafc !important;
+}
+
+.app-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--app-search-bg);
+  border: 1px solid var(--app-border);
+  border-radius: 9999px;
+  padding: 0.5rem 1rem;
+  color: var(--app-text);
+}
+.app-search-pill input {
+  background: transparent !important;
   color: var(--app-text) !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
 }
-html.dark input:not([type="checkbox"]):not([type="radio"]),
-html.dark textarea,
-html.dark select {
-  background-color: #ffffff !important;
-  color: #1c1917 !important;
+
+html[data-scheme="dark"] .app-main .rounded-2xl.bg-white,
+html[data-scheme="dark"] .app-main .rounded-xl.bg-white {
+  background: var(--app-card) !important;
   border-color: var(--app-border) !important;
+}
+
+/* Action icon buttons */
+.action-icon-btn {
+  background: var(--app-icon-btn) !important;
+  color: var(--app-icon-btn-text) !important;
+}
+.action-icon-btn svg {
+  color: var(--app-icon-btn-text) !important;
+  stroke: var(--app-icon-btn-text) !important;
+}
+
+
+html[data-scheme="dark"] .app-search-pill {
+  background: var(--app-search-bg) !important;
+  border-color: var(--app-border) !important;
+}
+html[data-scheme="dark"] .app-search-pill input {
+  background: transparent !important;
+  color: #f8fafc !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* CEO / school: force content text on scheme surfaces */
+html[data-scheme="dark"] .app-main h1,
+html[data-scheme="dark"] .app-main h2,
+html[data-scheme="dark"] .app-main h3,
+html[data-scheme="dark"] .app-main h4 {
+  color: var(--app-text) !important;
 }

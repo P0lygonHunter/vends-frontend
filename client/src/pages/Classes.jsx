@@ -150,7 +150,7 @@ export default function Classes() {
         ) : (
           <table className="w-full">
             <thead>
-              <tr style={{ background: '#f8fafc' }}>
+              <tr style={{ background: 'var(--app-thead)' }}>
                 {['Class & Section', 'Room No', 'Academic Year', 'Capacity', 'Status', 'Actions'].map((h) => (
                   <th key={h} className="text-left px-5 py-3 text-xs font-bold uppercase" style={{ color: '#94a3b8' }}>{h}</th>
                 ))}
@@ -173,8 +173,8 @@ export default function Classes() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => openModal(item)} className="p-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 cursor-pointer">
-                          <Pencil size={15} />
+                        <button type="button" onClick={() => openModal(item)} className="p-1.5 rounded-lg action-icon-btn hover:opacity-90 cursor-pointer" style={{ background: "var(--app-icon-btn)", color: "var(--app-icon-btn-text)" }}>
+                          <Pencil size={15} style={{ color: "var(--app-icon-btn-text)" }} />
                         </button>
                         <button type="button" onClick={() => deleteClass(item._id)} className="p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 cursor-pointer">
                           <Trash2 size={15} />

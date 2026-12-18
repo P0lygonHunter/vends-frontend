@@ -176,18 +176,20 @@ export default function Subjects() {
                         <button
                           type="button"
                           onClick={() => openForm(item)}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
-                          style={{ background: '#f1f5f9' }}
+                          className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer action-icon-btn"
+                          style={{ background: 'var(--app-icon-btn)', color: 'var(--app-icon-btn-text)' }}
+                          title="Edit"
                         >
-                          <Pencil size={15} />
+                          <Pencil size={15} style={{ color: 'var(--app-icon-btn-text)' }} />
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteSubject(item._id)}
                           className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
-                          style={{ background: '#fff1f2', color: '#e11d48' }}
+                          style={{ background: 'rgba(225,29,72,0.15)', color: '#fb7185' }}
+                          title="Delete"
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={15} style={{ color: '#fb7185' }} />
                         </button>
                       </div>
                     </td>

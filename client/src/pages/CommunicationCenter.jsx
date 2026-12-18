@@ -414,7 +414,7 @@ function MessagesPanel() {
           </div>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="w-full pl-8 pr-3 py-2 rounded-xl border text-sm" style={{ borderColor: '#e2e8f0' }} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search…" className="w-full pl-8 pr-3 py-2 rounded-xl border text-sm" style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }} />
           </div>
           <div className="flex gap-1">
             <button type="button" onClick={() => { setSelectMode((v) => !v); setCheckedIds([]); setBulkMsg(''); setBulkErr('') }}
@@ -441,8 +441,8 @@ function MessagesPanel() {
               const checked = checkedIds.includes(id)
               return (
                 <button key={id} type="button" onClick={() => openContact(c)}
-                  className="w-full flex items-center gap-3 px-3 py-2.5 text-left border-b hover:bg-slate-50"
-                  style={{ borderColor: '#f1f5f9', background: active ? '#e0f2fe' : checked ? '#f8fafc' : 'transparent' }}>
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-left border-b hover:bg-slate-50 ${active ? 'comm-contact-active' : ''}`}
+                  style={{ borderColor: 'var(--app-border)', background: active ? 'var(--brand-soft)' : checked ? 'var(--app-card-2)' : 'transparent', color: active ? 'var(--app-text)' : undefined }}>
                   {selectMode && <input type="checkbox" readOnly checked={checked} className="accent-sky-600" />}
                   <Avatar name={c.name} photo={c.photo} size={40} />
                   <div className="min-w-0 flex-1">

@@ -129,8 +129,8 @@ export default function AskAiDrawer({ open, onClose }) {
     <div className="fixed inset-0 z-[80] flex justify-end" style={{ background: 'rgba(15,23,42,0.35)' }}>
       <button type="button" className="flex-1 cursor-default" aria-label="Close" onClick={onClose} />
       <div
-        className="h-full w-full max-w-md flex flex-col bg-white shadow-2xl"
-        style={{ borderLeft: '1px solid #e2e8f0' }}
+        className="h-full w-full max-w-md flex flex-col shadow-2xl"
+        style={{ borderLeft: '1px solid var(--app-border)', background: 'var(--app-card)', color: 'var(--app-text)' }}
       >
         <div className="px-4 py-3 flex items-center justify-between" style={{ background: '#0284c7' }}>
           <div>
@@ -142,7 +142,7 @@ export default function AskAiDrawer({ open, onClose }) {
           </button>
         </div>
 
-        <div className="px-3 py-2 flex flex-wrap gap-2 border-b" style={{ borderColor: '#e2e8f0' }}>
+        <div className="px-3 py-2 flex flex-wrap gap-2 border-b" style={{ borderColor: 'var(--app-border)' }}>
           {CHIPS.map((c) => (
             <button
               key={c.label}
@@ -150,7 +150,7 @@ export default function AskAiDrawer({ open, onClose }) {
               disabled={busy}
               onClick={() => ask(c.q)}
               className="text-xs px-2.5 py-1 rounded-full border font-semibold"
-              style={{ borderColor: '#bae6fd', color: '#0369a1', background: '#f0f9ff' }}
+              style={{ borderColor: 'var(--app-border)', color: 'var(--brand-deep)', background: 'var(--brand-soft)' }}
             >
               {c.label}
             </button>
@@ -158,13 +158,13 @@ export default function AskAiDrawer({ open, onClose }) {
         </div>
 
         {/* Teacher / event draft box */}
-        <div className="px-3 py-3 border-b space-y-2" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+        <div className="px-3 py-3 border-b space-y-2" style={{ borderColor: 'var(--app-border)', background: 'var(--app-card-2)' }}>
           <div className="text-xs font-bold text-slate-600">Quick drafts</div>
           <select
             value={teacherId}
             onChange={(e) => setTeacherId(e.target.value)}
-            className="w-full text-sm px-2 py-2 rounded-xl border bg-white"
-            style={{ borderColor: '#e2e8f0' }}
+            className="w-full text-sm px-2 py-2 rounded-xl border"
+            style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
           >
             <option value="">Select teacher…</option>
             {teachers.map((t) => (
@@ -180,7 +180,7 @@ export default function AskAiDrawer({ open, onClose }) {
             rows={2}
             placeholder="Message (optional)"
             className="w-full text-sm px-2 py-2 rounded-xl border"
-            style={{ borderColor: '#e2e8f0' }}
+            style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
           />
           <div className="flex flex-wrap gap-2">
             <button
@@ -218,9 +218,9 @@ export default function AskAiDrawer({ open, onClose }) {
               key={i}
               className={`text-sm p-3 rounded-2xl max-w-[95%] ${m.role === 'user' ? 'ml-auto' : ''}`}
               style={{
-                background: m.role === 'user' ? '#0284c7' : '#f8fafc',
-                color: m.role === 'user' ? '#fff' : '#0f172a',
-                border: m.role === 'user' ? 'none' : '1px solid #e2e8f0',
+                background: m.role === 'user' ? '#0284c7' : 'var(--app-card-2)',
+                color: m.role === 'user' ? '#fff' : 'var(--app-text)',
+                border: m.role === 'user' ? 'none' : '1px solid var(--app-border)',
               }}
             >
               {m.text}
@@ -263,7 +263,7 @@ export default function AskAiDrawer({ open, onClose }) {
           )}
         </div>
 
-        <div className="p-3 border-t" style={{ borderColor: '#e2e8f0' }}>
+        <div className="p-3 border-t" style={{ borderColor: 'var(--app-border)' }}>
           <div className="flex gap-2">
             <input
               value={q}
@@ -271,7 +271,7 @@ export default function AskAiDrawer({ open, onClose }) {
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && ask()}
               placeholder="Ask anything..."
               className="flex-1 px-3 py-2 rounded-xl border text-sm outline-none"
-              style={{ borderColor: '#e2e8f0' }}
+              style={{ borderColor: 'var(--app-border)' }}
             />
             <button
               type="button"

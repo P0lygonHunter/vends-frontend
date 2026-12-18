@@ -254,8 +254,8 @@ export default function ParentDashboard() {
       setError('Only JPEG, PNG or WebP images are allowed.')
       return
     }
-    if (file.size > 500 * 1024) {
-      setError('Screenshot must be under 500KB.')
+    if (file.size > 900 * 1024) {
+      setError('Screenshot must be under 900KB.')
       return
     }
     const reader = new FileReader()
@@ -283,6 +283,10 @@ export default function ParentDashboard() {
       if (selectedStudent) await openChild(selectedStudent)
       await loadChildren()
       if (data.status === 'Completed') setReceipt(data)
+      else if (data.status === 'Pending Verification') {
+        setError('')
+        // Stay on fees list — row shows Pending verification instead of Pay Fee
+      }
       setPayTarget(null)
       setPayForm(paymentBlank)
     } catch (err) {
@@ -472,7 +476,15 @@ export default function ParentDashboard() {
                             Balance: PKR {Number(fee.balance || 0).toLocaleString()} · {fee.status || ''}
                           </div>
                         </div>
-                        {Number(fee.balance) > 0 && (
+                        {fee.pendingPayment ? (
+                          <span
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0"
+                            style={{ background: '#fff7ed', color: '#c2410c', border: '1px solid #fdba74' }}
+                            title={fee.pendingPayment.reference ? `Ref: ${fee.pendingPayment.reference}` : 'Awaiting school verification'}
+                          >
+                            Pending verification
+                          </span>
+                        ) : Number(fee.balance) > 0 ? (
                           <button
                             type="button"
                             onClick={() => {
@@ -484,7 +496,7 @@ export default function ParentDashboard() {
                           >
                             Pay Fee
                           </button>
-                        )}
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -677,24 +689,54 @@ export default function ParentDashboard() {
                     className="w-full px-3 py-3 rounded-xl border-2 text-sm outline-none"
                     style={{ borderColor: '#e2e8f0' }}
                   />
-                  {chatCaps?.chatEnabled === false ? (
-                    <>
-                      <div>
-                        <label className="block text-xs text-slate-500 mb-1">Payment screenshot (JPEG/PNG/WebP, max 500KB)</label>
-                        <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onScreenshotChange} className="w-full text-sm" />
-                        {payForm.screenshot && (
-                          <img src={payForm.screenshot} alt="Preview" className="mt-2 max-h-32 rounded-lg border" />
-                        )}
+                  {/* Screenshot: required on Starter (no chat); optional extra on plans with chat */}
+                  <div>
+                    <label className="block text-xs font-semibold mb-1" style={{ color: '#475569' }}>
+                      Payment screenshot
+                      {chatCaps?.chatEnabled === false ? (
+                        <span style={{ color: '#dc2626' }}> *</span>
+                      ) : (
+                        <span className="font-normal text-slate-400"> (recommended)</span>
+                      )}
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={onScreenshotChange}
+                      className="w-full text-sm"
+                    />
+                    <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>
+                      Clear photo of the success screen or receipt (JPEG/PNG/WebP, max 900KB).
+                    </p>
+                    {payForm.screenshot && (
+                      <div className="mt-3 relative inline-block">
+                        <img
+                          src={payForm.screenshot}
+                          alt="Payment proof preview"
+                          className="max-h-40 rounded-xl border"
+                          style={{ borderColor: '#e2e8f0' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setPayForm((f) => ({ ...f, screenshot: '' }))}
+                          className="absolute top-1 right-1 px-2 py-0.5 rounded-lg text-xs font-bold text-white"
+                          style={{ background: '#dc2626' }}
+                        >
+                          Remove
+                        </button>
                       </div>
-                      <p className="text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">
-                        Attach a clear screenshot of your payment confirmation. The school will verify this before it is marked as paid.
-                      </p>
-                    </>
+                    )}
+                  </div>
+                  {chatCaps?.chatEnabled === false ? (
+                    <p className="text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">
+                      Attach a clear screenshot of your payment confirmation. The school will verify this before it is marked as paid.
+                    </p>
                   ) : (
                     <div className="text-xs text-slate-700 bg-sky-50 border border-sky-100 px-3 py-2.5 rounded-xl space-y-2">
-                      <p className="font-semibold text-sky-900">Receipt / screenshot</p>
+                      <p className="font-semibold text-sky-900">Receipt tip</p>
                       <p>
-                        Submit payment here, then send the receipt photo or PDF in the <strong>Messages</strong> tab to School Admin — they verify from chat (delivery confirmed with ticks).
+                        Screenshot above is enough for the school Fees list. You can also send a photo in{' '}
+                        <strong>Messages</strong> if you prefer.
                       </p>
                       <button
                         type="button"
@@ -706,15 +748,13 @@ export default function ParentDashboard() {
                         className="w-full py-2 rounded-lg text-white text-xs font-bold"
                         style={{ background: '#0284c7' }}
                       >
-                        Open Messages to send receipt
+                        Open Messages
                       </button>
                     </div>
                   )}
-                  {chatCaps?.chatEnabled !== false && (
-                    <p className="text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">
-                      The school will verify this payment before it is marked as paid.
-                    </p>
-                  )}
+                  <p className="text-xs text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">
+                    The school will verify this payment before it is marked as paid.
+                  </p>
                 </>
               )}
               {payForm.method === 'Cash' && (

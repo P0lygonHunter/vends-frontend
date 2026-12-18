@@ -148,11 +148,13 @@ export default function Dashboard() {
         {/* Topbar */}
         <div className="flex items-center gap-4 px-4 sm:px-8 sticky-topbar" style={{height:'68px', borderBottom:'1px solid var(--app-border)', background:'var(--app-header)', position:'sticky', top:0, zIndex:50, color:'var(--app-text)'}}>
           <h2 className="flex-1 font-bold text-xl" style={{fontFamily:'Syne,sans-serif'}}>Dashboard</h2>
-          <div className="flex items-center gap-3 px-4 py-2 rounded-xl"
-            style={{background:'var(--app-chip-bg)', border:'1.5px solid var(--app-border)', color:'var(--app-text)'}}>
-            <span>🔍</span>
-            <input placeholder="Search students, teachers..."
-              className="bg-transparent outline-none text-sm w-48"/>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <input
+              placeholder="Search students, teachers..."
+              className="w-52 pl-8 pr-3 py-2 rounded-xl border text-sm"
+              style={{ borderColor: 'var(--app-border)', background: 'var(--app-input-bg)', color: 'var(--app-text)' }}
+            />
           </div>
           <div className="flex items-center gap-2 flex-wrap justify-end"><PromoOfferBar /><TrialBadge /></div>
           <div className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold text-sm cursor-pointer"
