@@ -335,7 +335,7 @@ return (
                         <button onClick={() => addNewSection('long')} className="vends-btn" style={{ background: '#ea580c' }}>+ Add Long Section</button>
                     </div>
 
-                    <div style={{ background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ background: 'var(--app-card-2)', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                         <span className="vends-label">Select Active Section to Edit & Customize Instruction Heading Line:</span>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                             {sections.map((sec) => (

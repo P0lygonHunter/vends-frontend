@@ -1204,7 +1204,7 @@ export default function CEODashboard() {
   return (
     <div
       className="flex min-h-screen"
-      style={{ background: '#f8fafc' }}
+      style={{ background: 'var(--app-bg)', color: 'var(--app-text)' }}
     >
 
       {/* CEO SIDEBAR */}
@@ -1309,10 +1309,12 @@ export default function CEODashboard() {
 
         {/* TOPBAR */}
         <div
-          className="flex items-center gap-4 px-8 bg-white"
+          className="flex items-center gap-4 px-8"
           style={{
             height: '64px',
-            borderBottom: '1px solid #e2e8f0',
+            background: 'var(--app-header)',
+            color: 'var(--app-text)',
+            borderBottom: '1px solid var(--app-border)',
             position: 'sticky',
             top: 0,
             zIndex: 50
@@ -1334,7 +1336,7 @@ export default function CEODashboard() {
               type="button"
               onClick={() => setNotifOpen((o) => !o)}
               className="relative w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{ background: '#f1f5f9', color: '#0f172a', border: 'none', cursor: 'pointer' }}
+              style={{ background: 'var(--app-icon-btn)', color: 'var(--app-icon-btn-text)', border: 'none', cursor: 'pointer' }}
               title="Notifications"
             >
               <span style={{ fontSize: 18 }}>🔔</span>
@@ -1360,7 +1362,7 @@ export default function CEODashboard() {
                   <div className="px-4 py-10 text-center text-sm text-slate-400">All clear</div>
                 ) : (
                   notifications.slice(0, 25).map((n) => (
-                    <div key={n.id} className="px-4 py-3" style={{ borderBottom: '1px solid #f8fafc' }}>
+                    <div key={n.id} className="px-4 py-3" style={{ borderBottom: '1px solid var(--app-card-2)' }}>
                       <div className="flex items-start gap-2">
                         <span
                           className="mt-1 w-2 h-2 rounded-full shrink-0"
@@ -2140,7 +2142,7 @@ export default function CEODashboard() {
                       <thead>
                         <tr
                           style={{
-                            background: '#f8fafc'
+                            background: 'var(--app-card-2)'
                           }}
                         >
                           {[
@@ -2296,7 +2298,7 @@ export default function CEODashboard() {
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse">
                           <thead>
-                            <tr style={{ background: '#f8fafc' }}>
+                            <tr style={{ background: 'var(--app-card-2)' }}>
                               {['School', 'Plan', 'Amount', 'Method', 'Txn ID', 'Proof', 'Status', 'Date', 'Action'].map(h => (
                                 <th key={h} className="text-left px-4 py-3 text-xs font-bold uppercase" style={{ color: '#94a3b8', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
                               ))}
@@ -2448,7 +2450,7 @@ export default function CEODashboard() {
                     <div className="overflow-x-auto">
                       <table className="w-full border-collapse text-sm">
                         <thead>
-                          <tr style={{ background: '#f8fafc' }}>
+                          <tr style={{ background: 'var(--app-card-2)' }}>
                             {['School', 'Email', 'Reason', 'Status', 'Date', 'Action'].map((h) => (
                               <th key={h} className="text-left px-3 py-2 text-xs font-bold uppercase" style={{ color: '#94a3b8' }}>{h}</th>
                             ))}
@@ -2531,7 +2533,7 @@ export default function CEODashboard() {
                         ['refund', 'Cancellation & Refund'],
                         ['contact', 'Contact Us'],
                       ].map(([k, label]) => (
-                        <div key={k} className="p-4 rounded-2xl border" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+                        <div key={k} className="p-4 rounded-2xl border" style={{ borderColor: '#e2e8f0', background: 'var(--app-card-2)' }}>
                           <div className="font-bold text-sm mb-3">{label}</div>
                           <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Title</label>
                           <input
@@ -2640,7 +2642,7 @@ export default function CEODashboard() {
                     </div>
                     <div className="mb-4">
                       <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>
-                    <div className="mb-4 p-4 rounded-xl border" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+                    <div className="mb-4 p-4 rounded-xl border" style={{ borderColor: '#e2e8f0', background: 'var(--app-card-2)' }}>
                       <div className="text-xs font-bold mb-2" style={{ color: '#475569' }}>Promo % off — each plan separate (0–90)</div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                         <div>
@@ -2926,7 +2928,7 @@ Promo label</label>
                                 ]
                                 const keys = [...order.filter((k) => planAccessForm.features?.[k]), ...Object.keys(planAccessForm.features || {}).filter((k) => !order.includes(k)).sort()]
                                 return keys.map((feat, i) => (
-                                  <tr key={feat} style={{ borderTop: '1px solid #e2e8f0', background: i % 2 ? '#f8fafc' : '#fff' }}>
+                                  <tr key={feat} style={{ borderTop: '1px solid #e2e8f0', background: i % 2 ? 'var(--app-card-2)' : '#fff' }}>
                                     <td className="px-4 py-2.5">
                                       <div className="font-medium text-slate-800">{LABELS[feat] || feat}</div>
                                       <div className="text-[10px] font-mono text-slate-400">{feat}</div>
@@ -2948,7 +2950,7 @@ Promo label</label>
                           </table>
                         </div>
 
-                        <div className="rounded-xl border p-4 mb-4" style={{ borderColor: '#e2e8f0', background: '#f8fafc' }}>
+                        <div className="rounded-xl border p-4 mb-4" style={{ borderColor: '#e2e8f0', background: 'var(--app-card-2)' }}>
                           <h4 className="font-bold text-sm mb-2">+ Add custom module</h4>
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
                             <input placeholder="key e.g. library" value={newCustomModule.key}
@@ -3154,19 +3156,19 @@ Promo label</label>
 
                     {platformStorage && (
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                        <div className="rounded-xl p-3" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div className="rounded-xl p-3" style={{ background: 'var(--app-card-2)', border: '1px solid #e2e8f0' }}>
                           <div className="text-xs text-slate-500">Schools</div>
                           <div className="text-xl font-bold">{platformStorage.schoolCount}</div>
                         </div>
-                        <div className="rounded-xl p-3" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div className="rounded-xl p-3" style={{ background: 'var(--app-card-2)', border: '1px solid #e2e8f0' }}>
                           <div className="text-xs text-slate-500">Total used</div>
                           <div className="text-xl font-bold">{fmtMb(platformStorage.totalUsedBytes)} MB</div>
                         </div>
-                        <div className="rounded-xl p-3" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div className="rounded-xl p-3" style={{ background: 'var(--app-card-2)', border: '1px solid #e2e8f0' }}>
                           <div className="text-xs text-slate-500">Total allocated</div>
                           <div className="text-xl font-bold">{fmtMb(platformStorage.totalQuotaBytes)} MB</div>
                         </div>
-                        <div className="rounded-xl p-3" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                        <div className="rounded-xl p-3" style={{ background: 'var(--app-card-2)', border: '1px solid #e2e8f0' }}>
                           <div className="text-xs text-slate-500">Near full (≥80%)</div>
                           <div className="text-xl font-bold" style={{ color: platformStorage.nearFullCount ? '#d97706' : '#0f172a' }}>{platformStorage.nearFullCount}</div>
                         </div>
@@ -3222,7 +3224,7 @@ Promo label</label>
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-sm">
                           <thead>
-                            <tr style={{ background: '#f8fafc' }}>
+                            <tr style={{ background: 'var(--app-card-2)' }}>
                               {['School', 'Used', 'Included', 'Add-on', 'Total', '%', ''].map((h) => (
                                 <th key={h} className="text-left px-4 py-3 text-xs font-bold uppercase" style={{ color: '#94a3b8', borderBottom: '1px solid #e2e8f0' }}>{h}</th>
                               ))}
@@ -3613,7 +3615,7 @@ Promo label</label>
                 </p>
 
                 {storageLive && (
-                  <div className="rounded-xl p-3 mb-4 text-sm" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                  <div className="rounded-xl p-3 mb-4 text-sm" style={{ background: 'var(--app-card-2)', border: '1px solid #e2e8f0' }}>
                     <div className="flex justify-between mb-1"><span className="text-slate-500">Used (live)</span><strong>{fmtMb(storageLive.usedBytes)} MB</strong></div>
                     <div className="flex justify-between mb-1"><span className="text-slate-500">Included</span><strong>{fmtMb(storageLive.includedBytes)} MB</strong></div>
                     <div className="flex justify-between mb-1"><span className="text-slate-500">Add-on</span><strong>{fmtMb(storageLive.addonBytes)} MB</strong></div>

@@ -194,7 +194,7 @@ export default function Reports() {
       subtitle="Generate, filter, print and export school records."
       action={
         <div className="flex gap-2">
-          <button type="button" onClick={exportCsv} className="px-4 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid #e2e8f0', background: '#fff' }}>Export CSV</button>
+          <button type="button" onClick={exportCsv} className="px-4 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid var(--app-border)', background: 'var(--app-card)', color: 'var(--app-text)' }}>Export CSV</button>
           <button type="button" onClick={() => window.print()} className="px-4 py-3 rounded-xl text-white text-sm font-bold" style={{ background: '#0284c7' }}>Download PDF</button>
         </div>
       }
@@ -203,10 +203,10 @@ export default function Reports() {
         <div className="mb-4 px-4 py-3 rounded-xl text-sm text-red-700 bg-red-50 border border-red-100">{error}</div>
       )}
 
-      <div className="bg-white rounded-2xl border p-5 mb-6" style={{ borderColor: '#e2e8f0' }}>
+      <div className="bg-white rounded-2xl border p-5 mb-6" style={{ borderColor: 'var(--app-border)' }}>
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <label className="text-xs font-bold">Report Type
-            <select value={reportType} onChange={(e) => setReportType(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: '#e2e8f0' }}>
+            <select value={reportType} onChange={(e) => setReportType(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: 'var(--app-border)' }}>
               <option>Student Report</option>
               <option>Result Report</option>
               <option>Attendance Report</option>
@@ -214,16 +214,16 @@ export default function Reports() {
             </select>
           </label>
           <label className="text-xs font-bold">Class & Section
-            <select value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: '#e2e8f0' }}>
+            <select value={classId} onChange={(e) => setClassId(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: 'var(--app-border)' }}>
               <option value="">All classes</option>
               {classes.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
             </select>
           </label>
           <label className="text-xs font-bold">Roll Number
-            <input value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} placeholder="e.g. 1042" className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: '#e2e8f0' }} />
+            <input value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} placeholder="e.g. 1042" className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: 'var(--app-border)' }} />
           </label>
           <label className="text-xs font-bold">Fee scope
-            <select value={feeStatusFilter} onChange={(e) => setFeeStatusFilter(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: '#e2e8f0' }}>
+            <select value={feeStatusFilter} onChange={(e) => setFeeStatusFilter(e.target.value)} className="mt-2 w-full px-3 py-3 rounded-xl border font-normal text-sm" style={{ borderColor: 'var(--app-border)' }}>
               <option value="all">All students (fees)</option>
               <option value="pending">Pending fees only</option>
               <option value="paid">Paid fees only</option>
@@ -240,9 +240,9 @@ export default function Reports() {
         </p>
       </div>
 
-      <div className="bg-white rounded-2xl border p-6 print:shadow-none" style={{ borderColor: '#e2e8f0' }} id="report-print-area">
+      <div className="bg-white rounded-2xl border p-6 print:shadow-none" style={{ borderColor: 'var(--app-border)' }} id="report-print-area">
         {!report && (
-          <div className="text-sm p-4 rounded-xl" style={{ background: '#f8fafc', color: '#475569' }}>
+          <div className="text-sm p-4 rounded-xl" style={{ background: 'var(--app-card-2)', color: 'var(--app-muted)' }}>
             Choose a report type and filters, then generate a printable school report.
           </div>
         )}

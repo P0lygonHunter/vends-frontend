@@ -300,3 +300,23 @@ html[data-scheme="dark"] .app-main .rounded-xl.bg-white {
   color: var(--app-icon-btn-text) !important;
   stroke: var(--app-icon-btn-text) !important;
 }
+
+
+html[data-scheme="dark"] .app-search-pill {
+  background: var(--app-search-bg) !important;
+  border-color: var(--app-border) !important;
+}
+html[data-scheme="dark"] .app-search-pill input {
+  background: transparent !important;
+  color: #f8fafc !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* CEO / school: force content text on scheme surfaces */
+html[data-scheme="dark"] .app-main h1,
+html[data-scheme="dark"] .app-main h2,
+html[data-scheme="dark"] .app-main h3,
+html[data-scheme="dark"] .app-main h4 {
+  color: var(--app-text) !important;
+}

@@ -192,15 +192,15 @@ export default function Timetable() {
         subtitle="Create, manage, and export conflict-free weekly schedules for your school."
         action={
           <div className="no-print flex flex-wrap gap-2 items-center">
-            <select value={filterClass} onChange={(e) => setFilterClass(e.target.value)} className="px-3 py-2 rounded-xl border text-sm bg-white" style={{ borderColor: '#e2e8f0' }}>
+            <select value={filterClass} onChange={(e) => setFilterClass(e.target.value)} className="px-3 py-2 rounded-xl border text-sm bg-white" style={{ borderColor: 'var(--app-border)' }}>
               <option value="">All classes</option>
               {classes.map((c) => (<option key={c._id} value={c._id}>{c.name}</option>))}
             </select>
-            <select value={filterYear} onChange={(e) => setFilterYear(e.target.value)} className="px-3 py-2 rounded-xl border text-sm bg-white" style={{ borderColor: '#e2e8f0' }}>
+            <select value={filterYear} onChange={(e) => setFilterYear(e.target.value)} className="px-3 py-2 rounded-xl border text-sm bg-white" style={{ borderColor: 'var(--app-border)' }}>
               <option value="">All years</option>
               {years.map((y) => (<option key={y._id} value={y._id}>{y.name}</option>))}
             </select>
-            <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl text-sm font-bold border bg-white flex items-center gap-2" style={{ borderColor: '#e2e8f0' }}>
+            <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl text-sm font-bold border bg-white flex items-center gap-2" style={{ borderColor: 'var(--app-border)' }}>
               <Printer size={16} /> Export / Print
             </button>
             <button type="button" onClick={addPeriod} className="px-4 py-2 rounded-xl text-sm font-bold text-white flex items-center gap-2" style={{ background: '#0284c7' }}>
@@ -215,20 +215,20 @@ export default function Timetable() {
             <h1 className="text-xl font-bold">{schoolName}</h1>
             <p className="text-sm text-slate-600">Weekly Timetable{filterClass ? ` · ${classLabel(filterClass)}` : ''}</p>
           </div>
-          <div className="tt-grid overflow-x-auto rounded-2xl border bg-white" style={{ borderColor: '#e2e8f0' }}>
+          <div className="tt-grid overflow-x-auto rounded-2xl border" style={{ borderColor: 'var(--app-border)', background: 'var(--app-card)' }}>
             <table className="w-full min-w-[900px] border-collapse text-sm">
               <thead>
                 <tr style={{ background: 'var(--app-thead)' }}>
                   <th className="p-3 text-left font-bold text-slate-600 border-b" style={{ borderColor: '#e2e8f0', width: 140 }}>TIME / PERIOD</th>
                   {DAYS.map((d) => (
-                    <th key={d} className="p-3 text-center font-bold text-slate-700 border-b border-l" style={{ borderColor: '#e2e8f0' }}>{d.toUpperCase()}</th>
+                    <th key={d} className="p-3 text-center font-bold text-slate-700 border-b border-l" style={{ borderColor: 'var(--app-border)' }}>{d.toUpperCase()}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {periods.map((period) => (
-                  <tr key={period.key} style={{ background: period.isBreak ? '#e0f2fe' : '#fff' }}>
-                    <td className="p-3 align-top border-b font-semibold text-slate-700" style={{ borderColor: '#e2e8f0' }}>
+                  <tr key={period.key} style={{ background: period.isBreak ? 'var(--brand-soft)' : 'var(--app-card)' }}>
+                    <td className="p-3 align-top border-b font-semibold text-slate-700" style={{ borderColor: 'var(--app-border)' }}>
                       <div>{period.label}</div>
                       <div className="no-print flex flex-wrap gap-1 mt-1 items-center">
                         <input
@@ -236,7 +236,7 @@ export default function Timetable() {
                           value={period.start}
                           onChange={(e) => updatePeriodTime(period.key, 'start', e.target.value)}
                           className="text-[11px] px-1 py-0.5 rounded border bg-white"
-                          style={{ borderColor: '#e2e8f0' }}
+                          style={{ borderColor: 'var(--app-border)' }}
                           title="Start time"
                         />
                         <span className="text-slate-400 text-[11px]">–</span>
@@ -245,7 +245,7 @@ export default function Timetable() {
                           value={period.end}
                           onChange={(e) => updatePeriodTime(period.key, 'end', e.target.value)}
                           className="text-[11px] px-1 py-0.5 rounded border bg-white"
-                          style={{ borderColor: '#e2e8f0' }}
+                          style={{ borderColor: 'var(--app-border)' }}
                           title="End time"
                         />
                       </div>
@@ -255,16 +255,16 @@ export default function Timetable() {
                     {DAYS.map((day) => {
                       if (period.isBreak) {
                         return (
-                          <td key={day} className="p-2 text-center text-sky-800 font-semibold border-b border-l align-middle" style={{ borderColor: '#e2e8f0', background: '#e0f2fe' }}>
+                          <td key={day} className="p-2 text-center text-sky-800 font-semibold border-b border-l align-middle" style={{ borderColor: 'var(--app-border)', background: 'var(--brand-soft)' }}>
                             {day === 'Monday' ? 'BREAK' : ''}
                           </td>
                         )
                       }
                       const entry = grid[period.key]?.[day]
                       return (
-                        <td key={day} className="p-2 border-b border-l align-top" style={{ borderColor: '#e2e8f0' }}>
+                        <td key={day} className="p-2 border-b border-l align-top" style={{ borderColor: 'var(--app-border)' }}>
                           {entry ? (
-                            <div className="rounded-xl border bg-white p-2 shadow-sm relative group" style={{ borderColor: '#e2e8f0' }}>
+                            <div className="rounded-xl border p-2 shadow-sm relative group" style={{ borderColor: 'var(--app-border)', background: 'var(--app-card-2)' }}>
                               <div className="font-bold text-slate-800 text-sm">{subjectName(entry)}</div>
                               <div className="text-[11px] font-semibold text-sky-700 mt-0.5">
                                 {entry.classSectionId?.name || classLabel(entry.classSectionId?._id || entry.classSectionId)}
@@ -293,7 +293,7 @@ export default function Timetable() {
                                     setShowForm(true)
                                   }}
                                   className="text-[11px] px-2 py-0.5 rounded border text-slate-600"
-                                  style={{ borderColor: '#e2e8f0' }}
+                                  style={{ borderColor: 'var(--app-border)' }}
                                 >
                                   Edit
                                 </button>
@@ -311,7 +311,7 @@ export default function Timetable() {
                               type="button"
                               onClick={() => openSlot(day, period)}
                               className="no-print w-full min-h-[64px] rounded-xl border border-dashed text-xs font-semibold text-slate-400 hover:text-sky-700 hover:border-sky-300 hover:bg-sky-50 transition"
-                              style={{ borderColor: '#e2e8f0' }}
+                              style={{ borderColor: 'var(--app-border)' }}
                             >
                               + Slot
                             </button>
@@ -332,17 +332,17 @@ export default function Timetable() {
               <h3 className="font-bold text-xl mb-5">{form._id ? 'Edit Timetable Entry' : 'Add Timetable Entry'}</h3>
               <div className="grid sm:grid-cols-2 gap-3">
                 {[['academicYearId','Academic Year',years],['classSectionId','Class',classes],['subjectId','Subject',subjects],['teacherId','Teacher',teachers]].map(([key,label,options]) => (
-                  <select key={key} required={key !== 'teacherId'} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: '#e2e8f0' }}>
+                  <select key={key} required={key !== 'teacherId'} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: 'var(--app-border)' }}>
                     <option value="">Select {label}</option>
                     {options.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}
                   </select>
                 ))}
-                <select value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: '#e2e8f0' }}>
+                <select value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: 'var(--app-border)' }}>
                   {DAYS.map((day) => <option key={day}>{day}</option>)}
                 </select>
-                <input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: '#e2e8f0' }} />
-                <input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: '#e2e8f0' }} />
-                <input placeholder="Room" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: '#e2e8f0' }} />
+                <input type="time" value={form.startTime} onChange={(e) => setForm({ ...form, startTime: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: 'var(--app-border)' }} />
+                <input type="time" value={form.endTime} onChange={(e) => setForm({ ...form, endTime: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: 'var(--app-border)' }} />
+                <input placeholder="Room" value={form.room} onChange={(e) => setForm({ ...form, room: e.target.value })} className="px-3 py-3 rounded-xl border-2" style={{ borderColor: 'var(--app-border)' }} />
               </div>
               <div className="flex gap-3 mt-6">
                 <button type="button" onClick={() => setShowForm(false)} className="flex-1 py-3 rounded-xl" style={{ border: '1px solid #e2e8f0' }}>Cancel</button>

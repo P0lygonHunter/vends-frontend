@@ -50,7 +50,7 @@ export default function FinancialManagement() {
               type="button"
               onClick={() => navigate(module.path)}
               className="bg-white rounded-2xl border p-5 text-left hover:-translate-y-1 transition-transform"
-              style={{ borderColor: '#e2e8f0' }}
+              style={{ borderColor: 'var(--app-border)' }}
             >
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: '#e0f2fe', color: '#0284c7' }}>
@@ -67,7 +67,7 @@ export default function FinancialManagement() {
         })}
       </div>
 
-      <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
+      <div className="bg-white rounded-2xl border p-6" style={{ borderColor: 'var(--app-border)' }}>
         <div className="flex items-center gap-3 mb-5">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: '#ecfdf5', color: '#059669' }}>
             <BarChart3 size={19} />
@@ -92,7 +92,7 @@ export default function FinancialManagement() {
             ['Total Expenses', loading ? '…' : formatPKR(summary?.totalExpenses)],
             ['Net Position', loading ? '…' : formatPKR(summary?.netPosition)],
           ].map(([label, value]) => (
-            <div key={label} className="p-4 rounded-xl" style={{ background: '#f8fafc' }}>
+            <div key={label} className="p-4 rounded-xl" style={{ background: 'var(--app-card-2)', border: '1px solid var(--app-border)' }}>
               <div className="text-xs" style={{ color: '#64748b' }}>{label}</div>
               <div className="font-bold text-xl mt-2">{value}</div>
             </div>
@@ -107,7 +107,7 @@ export default function FinancialManagement() {
               ['Operating expenses', formatPKR(summary.expenseTotal)],
               ['Payroll', formatPKR(summary.payrollTotal)],
             ].map(([label, value]) => (
-              <div key={label} className="px-3 py-3 rounded-xl text-sm" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+              <div key={label} className="px-3 py-3 rounded-xl text-sm" style={{ background: 'var(--app-card-2)', border: '1px solid var(--app-border)' }}>
                 <div style={{ color: '#94a3b8' }}>{label}</div>
                 <div className="font-bold mt-1">{value}</div>
               </div>
