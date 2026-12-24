@@ -390,6 +390,17 @@ export default function DateSheetGenerator() {
           classNames,
           fanOut: true,
           needsRecipientPick: true,
+          schoolName: meta.schoolName || localStorage.getItem('schoolName') || '',
+          subtitle: meta.subtitle || '',
+          rows: validRows.map((r) => ({
+            date: r.date,
+            day: r.day,
+            subject: r.subject,
+            className: r.className,
+            time: r.time,
+            session: r.session,
+            marks: r.marks,
+          })),
         },
       })
       alert(

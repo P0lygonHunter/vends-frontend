@@ -8,7 +8,9 @@ const {
   queueAction, approveAction, approveBulk, rejectAction,
   updateActionSettings, generateWeeklySummaries, generateMonthlyReports,
   updateMessageTemplates,
+  updateMessageLanguage,
   runAskAction,
+  buildActionPdf,
 } = require('../controllers/aiActionsController');
 
 router.get('/ai/insights', requireSchoolAuth, getInsights);
@@ -17,9 +19,11 @@ router.post('/ai/ask', requireSchoolAuth, askAi);
 router.post('/ai/ask/action', requireSchoolAuth, requireSchoolScope, runAskAction);
 
 router.post('/ai/actions/generate', requireSchoolAuth, requireSchoolScope, generateActions);
+router.post('/ai/actions/build-pdf', requireSchoolAuth, requireSchoolScope, buildActionPdf);
 router.post('/ai/actions/queue', requireSchoolAuth, requireSchoolScope, queueAction);
 router.get('/ai/actions', requireSchoolAuth, requireSchoolScope, listActions);
 router.patch('/ai/actions/settings', requireSchoolAuth, requireSchoolScope, updateActionSettings);
+router.patch('/ai/actions/message-language', requireSchoolAuth, requireSchoolScope, updateMessageLanguage);
 router.patch('/ai/actions/templates', requireSchoolAuth, requireSchoolScope, updateMessageTemplates);
 router.post('/ai/actions/weekly', requireSchoolAuth, requireSchoolScope, generateWeeklySummaries);
 router.post('/ai/actions/monthly', requireSchoolAuth, requireSchoolScope, generateMonthlyReports);

@@ -83,7 +83,7 @@ function fillTemplate(tpl, vars) {
   return s.trim();
 }
 
-const DEFAULT_TMPL = {
+const DEFAULT_TMPL_EN = {
   absence:
     'Assalam o alaikum dear parents,\n\n' +
     'Attendance notice for {{studentName}}{{gradePart}}:\n' +
@@ -107,9 +107,35 @@ const DEFAULT_TMPL = {
     '— School Admin',
 };
 
+const DEFAULT_TMPL_UR = {
+  absence:
+    'السلام علیکم والدینِ گرامی،\n\n' +
+    '{{studentName}}{{gradePart}} کی حاضری اطلاع:\n' +
+    'حالت: غیر حاضر\n' +
+    'تاریخ: {{date}}\n\n' +
+    'اگر یہ غیر متوقع ہے تو برائے مہربانی اسکول سے رابطہ کریں۔\n\n' +
+    '— اسکول ایڈمن',
+  fee:
+    'السلام علیکم والدینِ گرامی،\n\n' +
+    '{{studentName}}{{gradePart}} کی فیس یاد دہانی:\n' +
+    'باقی رقم: PKR {{balance}}{{feePart}}\n\n' +
+    'برائے مہربانی جلد از جلد ادائیگی کروا دیں۔\n\n' +
+    '— اسکول ایڈمن',
+  monthly:
+    'السلام علیکم والدینِ گرامی،\n\n' +
+    '{{studentName}}{{gradePart}} کی ماہانہ حاضری رپورٹ:\n' +
+    'حاضر: {{present}}\n' +
+    'غیر حاضر: {{absent}}\n' +
+    'چھٹی: {{leave}}\n' +
+    'کل ریکارڈ شدہ دن: {{total}}\n\n' +
+    '— اسکول ایڈمن',
+};
+
 function schoolTmpl(school, key) {
   const t = school?.messageTemplates?.[key];
-  return (t && String(t).trim()) ? String(t).trim() : DEFAULT_TMPL[key];
+  if (t && String(t).trim()) return String(t).trim();
+  const lang = school?.messageLanguage === 'en' ? 'en' : 'ur';
+  return (lang === 'en' ? DEFAULT_TMPL_EN : DEFAULT_TMPL_UR)[key];
 }
 
 function templateAbsence(school, { studentName, grade, date }) {
@@ -682,6 +708,21 @@ exports.generateMonthlyReports = async (req, res) => {
   }
 };
 
+
+exports.updateMessageLanguage = async (req, res) => {
+  try {
+    const schoolId = req.auth.schoolId;
+    const school = await School.findById(schoolId);
+    if (!school) return res.status(404).json({ error: 'School not found' });
+    const lang = String(req.body.messageLanguage || req.body.language || 'ur').toLowerCase();
+    school.messageLanguage = lang === 'en' ? 'en' : 'ur';
+    await school.save();
+    res.json({ messageLanguage: school.messageLanguage, message: 'Parent message language saved' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+};
+
 exports.updateMessageTemplates = async (req, res) => {
   try {
     const school = await School.findById(req.auth.schoolId);
@@ -999,5 +1040,81 @@ exports.runAskAction = async (req, res) => {
   } catch (err) {
     console.error('[runAskAction]', err);
     res.status(500).json({ error: err.message || 'Action failed' });
+  }
+};
+
+/** Build parent-facing PDF for date sheet / result / report — used before SE send */
+exports.buildActionPdf = async (req, res) => {
+  try {
+    const schoolId = req.auth.schoolId;
+    const school = await School.findById(schoolId).select('schoolName messageLanguage');
+    if (!school) return res.status(404).json({ error: 'School not found' });
+
+    const type = String(req.body.type || '').trim();
+    const meta = (req.body.meta && typeof req.body.meta === 'object') ? req.body.meta : {};
+    const body = String(req.body.body || '').trim();
+    const pdfService = require('../services/pdfService');
+    const schoolName = school.schoolName || meta.schoolName || 'School';
+
+    let buffer;
+    let fileName = 'document.pdf';
+    let caption = body.slice(0, 400);
+
+    if (type === 'date_sheet') {
+      buffer = await pdfService.buildDateSheetPdf({
+        schoolName,
+        sheetName: meta.sheetName || meta.examName || 'Date Sheet',
+        subtitle: meta.subtitle || '',
+        rows: meta.rows || [],
+        body,
+      });
+      fileName = `DateSheet-${String(meta.sheetName || 'exam').replace(/[^\w.-]+/g, '_').slice(0, 40)}.pdf`;
+      const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
+      caption = lang === 'en'
+        ? `Assalam o alaikum,\nPlease find the date sheet PDF attached (${meta.sheetName || 'Exam'}).\n— School Admin`
+        : `السلام علیکم،\nبرائے مہربانی منسلک تاریخ نامہ (Date Sheet) PDF دیکھیں۔\nامتحان: ${meta.sheetName || 'Exam'}\n— اسکول ایڈمن`;
+    } else if (type === 'result_card') {
+      buffer = await pdfService.buildResultCardPdf({
+        schoolName,
+        studentName: meta.studentName || req.body.studentName || '',
+        rollNo: meta.rollNo || '',
+        className: meta.className || req.body.grade || '',
+        examName: meta.examName || meta.examTitle || 'Result Card',
+        subjects: meta.subjects || [],
+        body,
+      });
+      fileName = `Result-${String(meta.rollNo || meta.studentName || 'student').replace(/[^\w.-]+/g, '_').slice(0, 40)}.pdf`;
+      const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
+      caption = lang === 'en'
+        ? `Assalam o alaikum,\nResult card PDF is attached for ${meta.studentName || 'your child'} (Roll ${meta.rollNo || '—'}).\n— School Admin`
+        : `السلام علیکم،\n${meta.studentName || 'طالب علم'} (رول ${meta.rollNo || '—'}) کا رزلٹ کارڈ PDF منسلک ہے۔\n— اسکول ایڈمن`;
+    } else if (type === 'report_message') {
+      buffer = await pdfService.buildGenericReportPdf({
+        schoolName,
+        title: meta.title || 'Student Report',
+        body,
+      });
+      fileName = `Report-${Date.now()}.pdf`;
+      const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
+      caption = lang === 'en'
+        ? `Assalam o alaikum,\nPlease find the student report PDF attached.\n— School Admin`
+        : `السلام علیکم،\nطالب علم کی رپورٹ PDF منسلک ہے۔\n— اسکول ایڈمن`;
+    } else {
+      return res.status(400).json({ error: 'PDF only for date_sheet, result_card, or report_message' });
+    }
+
+    const dataUrl = pdfService.toDataUrl(buffer);
+    res.json({
+      success: true,
+      fileName,
+      mimeType: 'application/pdf',
+      size: buffer.length,
+      dataUrl,
+      caption,
+      asPdf: true,
+    });
+  } catch (err) {
+    console.error('[buildActionPdf]', err);
+    res.status(500).json({ error: err.message || 'PDF build failed' });
   }
 };

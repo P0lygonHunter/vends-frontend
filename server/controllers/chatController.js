@@ -75,7 +75,7 @@ exports.postMessage = async (conversation, senderType, payload) => {
   let mediaType = body.mediaType || 'none';
   let mediaData = body.mediaData || '';
 
-  if (!['none', 'image', 'audio'].includes(mediaType)) throw new Error('Invalid media type.');
+  if (!['none', 'image', 'audio', 'file'].includes(mediaType)) throw new Error('Invalid media type.');
 
   let caps = chatCapsForPlan('starter');
   if (mediaType === 'image' || mediaType === 'audio') {
@@ -95,6 +95,15 @@ exports.postMessage = async (conversation, senderType, payload) => {
       throw new Error('Voice note must be a short audio clip within your plan limit.');
     }
     if (!text) text = '🎤 Voice note';
+  } else if (mediaType === 'file') {
+    // PDF / document attachment (data-URL application/pdf)
+    if (!mediaData || typeof mediaData !== 'string' || !mediaData.startsWith('data:')) {
+      throw new Error('File attachment must be a data-URL.');
+    }
+    if (mediaData.length > 8_000_000) {
+      throw new Error('File is too large for chat (max ~6MB).');
+    }
+    if (!text) text = '📄 PDF document';
   } else {
     mediaData = '';
     if (!text) throw new Error('Message cannot be empty.');
@@ -107,12 +116,13 @@ exports.postMessage = async (conversation, senderType, payload) => {
   if (mediaType !== 'none' && mediaData) {
     mediaBytes = storage.byteLenOfString(mediaData);
     await storage.assertCanUpload(conversation.schoolId, mediaBytes);
-    const ext = mediaType === 'audio' ? 'webm' : 'jpg';
+    const ext = mediaType === 'audio' ? 'webm' : mediaType === 'file' ? 'pdf' : 'jpg';
+    const folder = mediaType === 'audio' ? 'chat-audio' : mediaType === 'file' ? 'chat-pdfs' : 'chat-images';
     storedMedia = await r2.storeMediaPreferR2({
       schoolId: String(conversation.schoolId),
-      folder: mediaType === 'audio' ? 'chat-audio' : 'chat-images',
-      fileName: `chat-${Date.now()}.${ext}`,
-      mimeType: r2.mimeFromDataUrl(mediaData),
+      folder,
+      fileName: body.fileName || `chat-${Date.now()}.${ext}`,
+      mimeType: r2.mimeFromDataUrl(mediaData) || (mediaType === 'file' ? 'application/pdf' : 'application/octet-stream'),
       fileData: mediaData,
     });
     mediaBytes = storedMedia.size || mediaBytes;

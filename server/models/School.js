@@ -81,6 +81,9 @@ const SchoolSchema = new mongoose.Schema({
     dailyAiQuota: { type: Number, default: null },
   },
 
+  /** Parent SE message language for AI Actions templates (not PDFs). */
+  messageLanguage: { type: String, enum: ['ur', 'en'], default: 'ur' },
+
   /** PWA / branding icon (data URL). Standard+ only in product rules. */
   brandLogo: { type: String, default: '' },
 

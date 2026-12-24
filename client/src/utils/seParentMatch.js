@@ -82,12 +82,12 @@ export function findStudent(students, { studentId, roll } = {}) {
 }
 
 /** Open chat + send text to a parent contact */
-export async function sendToParentContact(contact, text) {
+export async function sendToParentContact(contact, text, media = null) {
   const participantId = contact?.participantId || contact?._id || contact
   if (!participantId || (typeof participantId === 'object')) {
     const id = contact?.participantId || contact?._id
     if (!id) throw new Error('No parent participantId on contact')
-    return sendToParentContact({ ...contact, participantId: id }, text)
+    return sendToParentContact({ ...contact, participantId: id }, text, media)
   }
   const openRes = await axios.post(`${API_BASE_URL}/community/conversations/open`, {
     participantType: (typeof contact === 'object' && contact.participantType) || 'parent',
@@ -98,9 +98,13 @@ export async function sendToParentContact(contact, text) {
   if (!conversationId) {
     throw new Error(openRes.data?.error || 'Could not open SE conversation')
   }
-  await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, {
-    text: text || '',
-  })
+  const payload = { text: text || '' }
+  if (media && media.mediaData) {
+    payload.mediaType = media.mediaType || 'file'
+    payload.mediaData = media.mediaData
+    if (media.fileName) payload.fileName = media.fileName
+  }
+  await axios.post(`${API_BASE_URL}/community/conversations/${conversationId}/messages`, payload)
   return conversationId
 }
 

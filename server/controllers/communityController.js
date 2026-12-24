@@ -327,6 +327,7 @@ exports.sendAdminMessage = async (req, res) => {
       text: req.body.text,
       mediaType: req.body.mediaType,
       mediaData: req.body.mediaData,
+      fileName: req.body.fileName,
       replyTo: req.body.replyTo,
     });
     res.status(201).json(message);

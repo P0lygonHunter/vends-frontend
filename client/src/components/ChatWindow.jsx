@@ -274,6 +274,17 @@ export default function ChatWindow({
                   {m.mediaType === 'audio' && m.mediaData && (
                     <audio controls src={m.mediaData} className="max-w-full mt-1" />
                   )}
+                  {m.mediaType === 'file' && m.mediaData && (
+                    <a
+                      href={m.mediaData}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border"
+                      style={{ borderColor: 'var(--app-border)', background: 'var(--app-card-2)', color: 'var(--app-text)' }}
+                    >
+                      📄 Open PDF
+                    </a>
+                  )}
                   {m.text && m.text !== '📷 Photo' && m.text !== '🎤 Voice note' && (
                     <div className="whitespace-pre-wrap break-words text-[14.5px] leading-snug">{m.text}</div>
                   )}

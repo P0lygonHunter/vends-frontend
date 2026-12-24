@@ -501,10 +501,39 @@ export default function AIActions() {
 
   const deliverActionToSe = async (action) => {
     if (!action) throw new Error('Draft not found')
-    const text = String(action.body || '').trim()
+    let text = String(action.body || '').trim()
     if (!text) throw new Error('Draft has no message text')
     const schoolId = localStorage.getItem('schoolId')
     const meta = action.meta || {}
+
+    // PDF for date sheet / result / report — attach file instead of long text body
+    let media = null
+    if (['date_sheet', 'result_card', 'report_message'].includes(action.type)) {
+      try {
+        const { data: pdf } = await axios.post(
+          `${API_BASE_URL}/ai/actions/build-pdf`,
+          {
+            type: action.type,
+            body: text,
+            studentName: action.studentName,
+            grade: action.grade,
+            meta: {
+              ...meta,
+              studentName: action.studentName || meta.studentName,
+              className: action.grade || meta.className,
+              sheetName: meta.sheetName || action.studentName,
+            },
+          },
+          { headers: h() }
+        )
+        if (pdf?.dataUrl) {
+          media = { mediaType: 'file', mediaData: pdf.dataUrl, fileName: pdf.fileName || 'document.pdf' }
+          if (pdf.caption) text = pdf.caption
+        }
+      } catch (e) {
+        console.warn('PDF build failed, sending text only', e?.response?.data || e.message)
+      }
+    }
 
     if (action.type === 'date_sheet' && (meta.fanOut || !action.parentId)) {
       const audience = meta.audience || 'parents'
@@ -547,7 +576,7 @@ export default function AIActions() {
           if (pid && seen.has(pid)) continue
           if (pid) seen.add(pid)
           try {
-            await sendToParentContact(contact, text)
+            await sendToParentContact(contact, text, media)
             sent += 1
           } catch {
             failed += 1
@@ -576,7 +605,8 @@ export default function AIActions() {
             try {
               await sendToParentContact(
                 { ...contact, participantType: 'teacher', participantId: pid },
-                text
+                text,
+                media
               )
               sent += 1
             } catch {
@@ -635,7 +665,8 @@ export default function AIActions() {
           name: action.parentName,
           phone: action.parentPhone,
         },
-        text
+        text,
+        media
       )
       await markActionSent(action, {
         participantId: action.parentId,

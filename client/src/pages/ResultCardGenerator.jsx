@@ -228,7 +228,17 @@ const sendResultToParent = async () => {
         parentName: match?.name || '',
         parentPhone: match?.phone || phones[0] || '',
         groupKey: `result_card:${st._id || sid || roll || Date.now()}`,
-        meta: { rollNo: roll || st.rollNumber || '', examName: meta.examTitle || meta.examName || '' },
+        meta: {
+          rollNo: roll || st.rollNumber || '',
+          examName: meta.examTitle || meta.examName || '',
+          studentName: meta.studentName || st.name || '',
+          className: meta.className || st.className || '',
+          subjects: subjects.map((s) => ({
+            name: s.name || '',
+            obtained: s.obtained,
+            total: s.total,
+          })),
+        },
         rollNumber: roll || st.rollNumber || '',
       };
       const res = await axios.post(`${API_BASE_URL}/ai/actions/queue`, payload);

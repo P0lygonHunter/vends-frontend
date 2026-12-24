@@ -22,6 +22,7 @@
     "nodemailer": "^6.9.16",
     "firebase-admin": "^12.7.0",
     "@aws-sdk/client-s3": "^3.758.0",
-    "@aws-sdk/s3-request-presigner": "^3.758.0"
+    "@aws-sdk/s3-request-presigner": "^3.758.0",
+    "pdfkit": "^0.15.0"
   }
 }
