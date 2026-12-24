@@ -476,7 +476,7 @@ export default function AIActions() {
     try {
       await axios.post(
         `${API_BASE_URL}/ai/actions/${action._id}/approve`,
-        { participantId, parentId: participantId },
+        { participantId, parentId: participantId, skipSend: true, clientDelivered: true },
         { headers: h() }
       )
       return true
@@ -1449,14 +1449,22 @@ export default function AIActions() {
                                 { headers: h() }
                               )
                               if (pdf?.dataUrl) {
-                                const w = window.open()
-                                if (w) {
-                                  w.document.write(`<iframe src="${pdf.dataUrl}" width="100%" height="100%" style="border:0"></iframe>`)
-                                } else {
-                                  const ael = document.createElement('a')
-                                  ael.href = pdf.dataUrl
-                                  ael.download = pdf.fileName || 'document.pdf'
-                                  ael.click()
+                                try {
+                                  const raw = String(pdf.dataUrl).split(',')[1] || ''
+                                  const bin = atob(raw)
+                                  const bytes = new Uint8Array(bin.length)
+                                  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+                                  const blob = new Blob([bytes], { type: 'application/pdf' })
+                                  const url = URL.createObjectURL(blob)
+                                  const w = window.open(url, '_blank')
+                                  if (!w) {
+                                    const ael = document.createElement('a')
+                                    ael.href = url
+                                    ael.download = pdf.fileName || 'document.pdf'
+                                    ael.click()
+                                  }
+                                } catch (err) {
+                                  setMsg(err.message || 'Could not open PDF preview')
                                 }
                               } else setMsg('PDF empty response')
                             } catch (e) {

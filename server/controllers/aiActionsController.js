@@ -529,7 +529,9 @@ exports.approveAction = async (req, res) => {
     const schoolId = req.auth.schoolId;
     const doc = await AiActionDraft.findOne({ _id: req.params.id, schoolId });
     if (!doc) return res.status(404).json({ error: 'Draft not found' });
-    if (doc.status !== 'pending') return res.status(400).json({ error: 'Draft is not pending' });
+    if (doc.status !== 'pending' && doc.status !== 'approved') {
+      return res.status(400).json({ error: 'Draft is not pending' });
+    }
     if (req.body.body != null) doc.body = String(req.body.body).trim().slice(0, 2000);
     if (req.body.classSectionId) {
       doc.classSectionId = req.body.classSectionId;
@@ -537,6 +539,19 @@ exports.approveAction = async (req, res) => {
     }
     if (req.body.clearClass === true) {
       doc.classSectionId = null;
+    }
+    if (req.body.parentId || req.body.participantId) {
+      doc.parentId = req.body.parentId || req.body.participantId;
+    }
+    // Client already delivered PDF/text to SE — only mark status (no second message)
+    const skipSend = req.body.skipSend === true || req.body.clientDelivered === true;
+    if (skipSend) {
+      doc.status = 'sent';
+      doc.sentAt = new Date();
+      doc.approvedAt = doc.approvedAt || new Date();
+      doc.error = '';
+      await doc.save();
+      return res.json({ message: 'Marked sent (client already delivered)', action: doc });
     }
     doc.status = 'approved';
     doc.approvedAt = new Date();
@@ -1071,8 +1086,8 @@ exports.buildActionPdf = async (req, res) => {
       fileName = `DateSheet-${String(meta.sheetName || 'exam').replace(/[^\w.-]+/g, '_').slice(0, 40)}.pdf`;
       const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
       caption = lang === 'en'
-        ? `Assalam o alaikum,\nPlease find the date sheet PDF attached (${meta.sheetName || 'Exam'}).\n— School Admin`
-        : `السلام علیکم،\nبرائے مہربانی منسلک تاریخ نامہ (Date Sheet) PDF دیکھیں۔\nامتحان: ${meta.sheetName || 'Exam'}\n— اسکول ایڈمن`;
+        ? `Assalam o alaikum,\nDate sheet PDF is attached (${meta.sheetName || 'Exam'}).\n— School Admin`
+        : `السلام علیکم والدینِ گرامی\n\nتاریخ نامہ (Date Sheet) PDF منسلک ہے۔\nامتحان: ${meta.sheetName || 'Exam'}\n\n— اسکول ایڈمن`;
     } else if (type === 'result_card') {
       buffer = await pdfService.buildResultCardPdf({
         schoolName,
@@ -1086,8 +1101,8 @@ exports.buildActionPdf = async (req, res) => {
       fileName = `Result-${String(meta.rollNo || meta.studentName || 'student').replace(/[^\w.-]+/g, '_').slice(0, 40)}.pdf`;
       const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
       caption = lang === 'en'
-        ? `Assalam o alaikum,\nResult card PDF is attached for ${meta.studentName || 'your child'} (Roll ${meta.rollNo || '—'}).\n— School Admin`
-        : `السلام علیکم،\n${meta.studentName || 'طالب علم'} (رول ${meta.rollNo || '—'}) کا رزلٹ کارڈ PDF منسلک ہے۔\n— اسکول ایڈمن`;
+        ? `Assalam o alaikum,\nResult card PDF attached for ${meta.studentName || 'student'} (Roll ${meta.rollNo || '—'}).\n— School Admin`
+        : `السلام علیکم والدینِ گرامی\n\n${meta.studentName || 'طالب علم'} (رول ${meta.rollNo || '—'}) کا رزلٹ کارڈ PDF منسلک ہے۔\n\n— اسکول ایڈمن`;
     } else if (type === 'report_message') {
       buffer = await pdfService.buildGenericReportPdf({
         schoolName,
@@ -1097,8 +1112,8 @@ exports.buildActionPdf = async (req, res) => {
       fileName = `Report-${Date.now()}.pdf`;
       const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
       caption = lang === 'en'
-        ? `Assalam o alaikum,\nPlease find the student report PDF attached.\n— School Admin`
-        : `السلام علیکم،\nطالب علم کی رپورٹ PDF منسلک ہے۔\n— اسکول ایڈمن`;
+        ? `Assalam o alaikum,\nStudent report PDF is attached.\n— School Admin`
+        : `السلام علیکم والدینِ گرامی\n\nطالب علم کی رپورٹ PDF منسلک ہے۔\n\n— اسکول ایڈمن`;
     } else {
       return res.status(400).json({ error: 'PDF only for date_sheet, result_card, or report_message' });
     }

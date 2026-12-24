@@ -149,6 +149,7 @@ exports.postMessage = async (conversation, senderType, payload) => {
     storageProvider: mediaType === 'none' ? 'mongo' : (storedMedia.storageProvider || 'mongo'),
     mediaSize: mediaType === 'none' ? 0 : (mediaBytes || 0),
     mediaMime: mediaType === 'none' ? '' : r2.mimeFromDataUrl(mediaData),
+    mediaFileName: mediaType === 'file' ? String(body.fileName || 'document.pdf').slice(0, 120) : '',
     readAt: null,
     replyTo: replyTo || undefined,
   });

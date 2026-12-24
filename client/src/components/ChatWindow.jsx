@@ -37,6 +37,66 @@ function previewLabel(m) {
   return (m.text || '').slice(0, 80)
 }
 
+
+function hasArabic(s) {
+  return /[\u0600-\u06FF]/.test(String(s || ''))
+}
+
+function pdfBlobFromDataUrl(dataUrl) {
+  const s = String(dataUrl || '')
+  const m = /^data:([^;]+);base64,(.+)$/i.exec(s)
+  if (!m) return null
+  const bin = atob(m[2])
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: m[1] || 'application/pdf' })
+}
+
+function openPdfAttachment(dataUrl, fileName = 'document.pdf') {
+  try {
+    const blob = pdfBlobFromDataUrl(dataUrl)
+    if (blob) {
+      const url = URL.createObjectURL(blob)
+      const w = window.open(url, '_blank')
+      if (!w) {
+        const a = document.createElement('a')
+        a.href = url
+        a.download = fileName
+        a.click()
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      return
+    }
+  } catch (_) {}
+  // fallback
+  const a = document.createElement('a')
+  a.href = dataUrl
+  a.download = fileName
+  a.target = '_blank'
+  a.click()
+}
+
+function downloadPdfAttachment(dataUrl, fileName = 'document.pdf') {
+  try {
+    const blob = pdfBlobFromDataUrl(dataUrl)
+    if (blob) {
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 30_000)
+      return
+    }
+  } catch (_) {}
+  const a = document.createElement('a')
+  a.href = dataUrl
+  a.download = fileName
+  a.click()
+}
+
 export default function ChatWindow({
   messages = [],
   me = 'admin',
@@ -275,18 +335,55 @@ export default function ChatWindow({
                     <audio controls src={m.mediaData} className="max-w-full mt-1" />
                   )}
                   {m.mediaType === 'file' && m.mediaData && (
-                    <a
-                      href={m.mediaData}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold border"
-                      style={{ borderColor: 'var(--app-border)', background: 'var(--app-card-2)', color: 'var(--app-text)' }}
+                    <div
+                      className="mt-1 mb-1 rounded-xl border overflow-hidden"
+                      style={{ borderColor: 'rgba(255,255,255,0.25)', background: mine ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.04)', minWidth: 220 }}
                     >
-                      📄 Open PDF
-                    </a>
+                      <button
+                        type="button"
+                        onClick={() => openPdfAttachment(m.mediaData, m.mediaFileName || 'document.pdf')}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 text-left"
+                      >
+                        <div
+                          className="shrink-0 w-11 h-11 rounded-lg flex flex-col items-center justify-center text-white text-[10px] font-bold"
+                          style={{ background: '#dc2626' }}
+                        >
+                          <span className="text-base leading-none">PDF</span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold truncate">{m.mediaFileName || 'Document.pdf'}</div>
+                          <div className="text-[11px] opacity-70">
+                            {m.mediaSize ? `${Math.max(1, Math.round(m.mediaSize / 1024))} KB · ` : ''}PDF · Tap to open
+                          </div>
+                        </div>
+                      </button>
+                      <div className="flex border-t" style={{ borderColor: 'rgba(255,255,255,0.15)' }}>
+                        <button
+                          type="button"
+                          className="flex-1 py-1.5 text-xs font-semibold"
+                          onClick={() => openPdfAttachment(m.mediaData, m.mediaFileName || 'document.pdf')}
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          className="flex-1 py-1.5 text-xs font-semibold border-l"
+                          style={{ borderColor: 'rgba(255,255,255,0.15)' }}
+                          onClick={() => downloadPdfAttachment(m.mediaData, m.mediaFileName || 'document.pdf')}
+                        >
+                          Download
+                        </button>
+                      </div>
+                    </div>
                   )}
-                  {m.text && m.text !== '📷 Photo' && m.text !== '🎤 Voice note' && (
-                    <div className="whitespace-pre-wrap break-words text-[14.5px] leading-snug">{m.text}</div>
+                  {m.text && m.text !== '📷 Photo' && m.text !== '🎤 Voice note' && m.text !== '📄 PDF document' && (
+                    <div
+                      className="whitespace-pre-wrap break-words text-[14.5px] leading-snug"
+                      dir={hasArabic(m.text) ? 'rtl' : 'auto'}
+                      style={hasArabic(m.text) ? { textAlign: 'right' } : undefined}
+                    >
+                      {m.text}
+                    </div>
                   )}
                   <div className={`text-[10px] mt-1 flex items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`} style={{ opacity: 0.7 }}>
                     {(m.editedAt || m.edited) ? 'edited · ' : ''}{m.createdAt ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}

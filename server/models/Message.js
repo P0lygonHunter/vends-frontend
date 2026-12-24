@@ -13,6 +13,7 @@ const MessageSchema = new mongoose.Schema({
   storageProvider: { type: String, enum: ['mongo', 'r2'], default: 'mongo' },
   mediaSize: { type: Number, default: 0 },
   mediaMime: { type: String, default: '' },
+  mediaFileName: { type: String, default: '' },
   readAt: { type: Date, default: null },
   editedAt: { type: Date, default: null },
   /** WhatsApp-style reply quote */
