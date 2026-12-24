@@ -29,6 +29,8 @@ export default function Settings() {
     city: localStorage.getItem('city') || '',
     address: localStorage.getItem('address') || '',
   })
+  const [messageLanguage, setMessageLanguage] = useState('ur')
+  const [langSaving, setLangSaving] = useState(false)
 
   const loadSignatures = () => {
     try {
@@ -892,6 +894,64 @@ export default function Settings() {
                 {passwordSaving ? 'Updating…' : 'Change password'}
               </button>
             </div>
+          </div>
+
+          
+          {/* Parent message language */}
+          <div className="mt-8 rounded-2xl border p-6" style={{ borderColor: 'var(--app-border)', background: 'var(--app-card)' }}>
+            <h3 className="font-bold text-base mb-1" style={{ color: 'var(--app-text)' }}>Parent message language</h3>
+            <p className="text-xs mb-4" style={{ color: 'var(--app-muted)' }}>
+              Fee, absence, weekly/monthly AI Action texts. Date sheet &amp; result still send as PDF (caption follows this language).
+            </p>
+            <div className="flex flex-wrap gap-2 mb-3">
+              <button
+                type="button"
+                onClick={() => setMessageLanguage('ur')}
+                className="px-4 py-2 rounded-xl text-sm font-bold border"
+                style={{
+                  background: messageLanguage === 'ur' ? '#0284c7' : 'var(--app-card-2)',
+                  color: messageLanguage === 'ur' ? '#fff' : 'var(--app-text)',
+                  borderColor: 'var(--app-border)',
+                }}
+              >
+                اردو (Urdu)
+              </button>
+              <button
+                type="button"
+                onClick={() => setMessageLanguage('en')}
+                className="px-4 py-2 rounded-xl text-sm font-bold border"
+                style={{
+                  background: messageLanguage === 'en' ? '#0284c7' : 'var(--app-card-2)',
+                  color: messageLanguage === 'en' ? '#fff' : 'var(--app-text)',
+                  borderColor: 'var(--app-border)',
+                }}
+              >
+                English
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={langSaving}
+              onClick={async () => {
+                setLangSaving(true)
+                try {
+                  await axios.patch(
+                    `${API_BASE_URL}/ai/actions/message-language`,
+                    { messageLanguage },
+                    { headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` } }
+                  )
+                  alert(messageLanguage === 'ur' ? 'Parent messages: Urdu' : 'Parent messages: English')
+                } catch (e) {
+                  alert(e.response?.data?.error || e.message || 'Could not save language')
+                } finally {
+                  setLangSaving(false)
+                }
+              }}
+              className="px-5 py-2.5 rounded-xl text-white text-sm font-bold disabled:opacity-50"
+              style={{ background: '#0c4a6e' }}
+            >
+              {langSaving ? 'Saving…' : 'Save language'}
+            </button>
           </div>
 
           {/* Appearance */}

@@ -531,7 +531,14 @@ export default function AIActions() {
           if (pdf.caption) text = pdf.caption
         }
       } catch (e) {
-        console.warn('PDF build failed, sending text only', e?.response?.data || e.message)
+        const errMsg = e?.response?.data?.error || e.message || 'PDF build failed'
+        console.error('PDF build failed', errMsg)
+        throw new Error(
+          `PDF ban nahi hui: ${errMsg}. Testing backend pe latest dev deploy + pdfkit install check karo. Text-only send band hai is type ke liye.`
+        )
+      }
+      if (!media) {
+        throw new Error('PDF response empty — backend /ai/actions/build-pdf check karo (dev branch).')
       }
     }
 
@@ -1423,7 +1430,43 @@ export default function AIActions() {
                               ? ` → Select classes / teachers to send`
                               : ' → No parent linked'}
                       {a.parentPhone ? ` (${a.parentPhone})` : ''}</div>
-                      {editId === a._id ? <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={3} className="w-full mt-2 p-2 rounded-xl border text-sm" /> : <p className="text-sm mt-1 whitespace-pre-wrap" style={{ color: '#334155' }}>{a.body}</p>}
+                      {['date_sheet','result_card','report_message'].includes(a.type) && (
+                        <div className="mt-1 inline-flex items-center gap-2 px-2 py-0.5 rounded-md text-[11px] font-bold" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
+                          📄 Sends as PDF (not plain text)
+                        </div>
+                      )}
+                      {editId === a._id ? <textarea value={editBody} onChange={(e) => setEditBody(e.target.value)} rows={3} className="w-full mt-2 p-2 rounded-xl border text-sm" style={{ background: 'var(--app-input-bg)', color: 'var(--app-text)' }} /> : <p className="text-sm mt-1 whitespace-pre-wrap" style={{ color: 'var(--app-muted)' }}>{a.body}</p>}
+                      {['date_sheet','result_card','report_message'].includes(a.type) && a.status === 'pending' && (
+                        <button
+                          type="button"
+                          className="mt-2 text-xs font-semibold underline"
+                          style={{ color: '#0284c7' }}
+                          onClick={async () => {
+                            try {
+                              const { data: pdf } = await axios.post(
+                                `${API_BASE_URL}/ai/actions/build-pdf`,
+                                { type: a.type, body: a.body, studentName: a.studentName, grade: a.grade, meta: { ...(a.meta || {}), studentName: a.studentName, className: a.grade, sheetName: a.meta?.sheetName || a.studentName } },
+                                { headers: h() }
+                              )
+                              if (pdf?.dataUrl) {
+                                const w = window.open()
+                                if (w) {
+                                  w.document.write(`<iframe src="${pdf.dataUrl}" width="100%" height="100%" style="border:0"></iframe>`)
+                                } else {
+                                  const ael = document.createElement('a')
+                                  ael.href = pdf.dataUrl
+                                  ael.download = pdf.fileName || 'document.pdf'
+                                  ael.click()
+                                }
+                              } else setMsg('PDF empty response')
+                            } catch (e) {
+                              setMsg(e?.response?.data?.error || e.message || 'PDF preview failed — is backend on latest dev?')
+                            }
+                          }}
+                        >
+                          Preview PDF
+                        </button>
+                      )}
                       {a.error && <p className="text-xs text-red-600 mt-1">{a.error}</p>}
                       {a.type === 'event_notice' && a.status === 'pending' && (
                         <div className="mt-2">
@@ -1444,7 +1487,7 @@ export default function AIActions() {
                     {a.status === 'pending' && (
                       <div className="flex flex-col gap-2">
                         {editId === a._id ? <button type="button" onClick={() => saveEdit(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white" style={{ background: '#0284c7' }}>Save</button>
-                          : <button type="button" onClick={() => { setEditId(a._id); setEditBody(a.body) }} className="px-3 py-1.5 rounded-lg text-xs font-bold" style={{ background: '#f1f5f9' }}>Edit</button>}
+                          : <button type="button" onClick={() => { setEditId(a._id); setEditBody(a.body) }} className="px-3 py-1.5 rounded-lg text-xs font-bold border" style={{ background: 'var(--app-card-2)', color: 'var(--app-text)', borderColor: 'var(--app-border)' }}>Edit</button>}
                         {a.status === 'pending' && (
                           <button type="button" disabled={busy} onClick={() => polishOne(a._id)} className="px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-50" style={{ background: '#db2777' }}>AI Polish</button>
                         )}

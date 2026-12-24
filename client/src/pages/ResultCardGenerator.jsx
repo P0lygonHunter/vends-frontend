@@ -257,8 +257,8 @@ const sendResultToParent = async () => {
     <div className="app-container" style={{ display: 'flex', minHeight: '100vh', background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <style>{`
         .rc-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; }
-        .rc-watermark span { font-size:36px; font-weight:800; color:rgba(15,23,42,0.07); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; }
-        .rc-watermark img { max-width:45%; max-height:45%; opacity:0.09; transform:rotate(-18deg); object-fit:contain; }
+        .rc-watermark span { font-size:32px; font-weight:700; color:rgba(15,23,42,0.035); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; letter-spacing:0.04em; }
+        .rc-watermark img { max-width:40%; max-height:40%; opacity:0.05; transform:rotate(-18deg); object-fit:contain; }
         .vends-card { background: var(--app-card, #ffffff); border: 1px solid var(--app-border, #e2e8f0); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); color: var(--app-text, #0f172a); }
         .vends-input { background: var(--app-input-bg, #fff) !important; color: var(--app-text, #0f172a) !important; border-color: var(--app-border, #cbd5e1) !important; }
         .vends-label { color: var(--app-muted, #475569) !important; }
