@@ -109,6 +109,70 @@ async function getSignedDownloadUrl(key, expiresIn = 3600) {
   return getSignedUrl(client, cmd, { expiresIn });
 }
 
+/**
+ * Resolve display URL for a media field that may be R2 or legacy base64.
+ * Mutates plain objects: sets screenshot / mediaData / proofImage to a usable src.
+ */
+async function resolveMediaUrl(doc, { dataField = 'screenshot', keyField = 'storageKey', providerField = 'storageProvider', expiresIn = 3600 } = {}) {
+  if (!doc) return doc;
+  const plain = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  const provider = plain[providerField] || 'mongo';
+  const key = plain[keyField];
+  if (provider === 'r2' && key && isEnabled()) {
+    try {
+      const signed = await getSignedDownloadUrl(key, expiresIn);
+      if (signed) plain[dataField] = signed;
+    } catch (e) {
+      console.warn('[r2] resolveMediaUrl failed:', e.message);
+    }
+  }
+  // strip internal keys from client payloads if desired — keep for admin debug
+  return plain;
+}
+
+async function resolveMediaList(list, opts) {
+  if (!Array.isArray(list) || !list.length) return list || [];
+  return Promise.all(list.map((item) => resolveMediaUrl(item, opts)));
+}
+
+/**
+ * Prefer R2 upload for a base64 data-URL. Returns storage fields + size.
+ * If R2 off or upload fails, falls back to mongo (keeps fileData).
+ */
+async function storeMediaPreferR2({ schoolId, folder, fileName, mimeType, fileData }) {
+  const size = bufferFromFileData(fileData).length;
+  if (!fileData || !size) {
+    return { storageProvider: 'mongo', storageKey: '', fileData: '', size: 0, url: '' };
+  }
+  if (isEnabled()) {
+    try {
+      const uploaded = await uploadFromFileData({ schoolId, folder, fileName, mimeType, fileData });
+      return {
+        storageProvider: 'r2',
+        storageKey: uploaded.key,
+        fileData: '',
+        size: uploaded.size || size,
+        url: uploaded.url || '',
+      };
+    } catch (e) {
+      console.warn('[r2] upload failed, falling back to mongo:', e.message);
+    }
+  }
+  return {
+    storageProvider: 'mongo',
+    storageKey: '',
+    fileData: String(fileData),
+    size,
+    url: '',
+  };
+}
+
+function mimeFromDataUrl(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string') return 'application/octet-stream';
+  const m = /^data:([^;]+);base64,/i.exec(dataUrl);
+  return m ? m[1] : 'application/octet-stream';
+}
+
 module.exports = {
   isEnabled,
   uploadBuffer,
@@ -117,4 +181,8 @@ module.exports = {
   getSignedDownloadUrl,
   buildKey,
   bufferFromFileData,
+  resolveMediaUrl,
+  resolveMediaList,
+  storeMediaPreferR2,
+  mimeFromDataUrl,
 };

@@ -258,6 +258,15 @@ exports.createPayment = async (req, res) => {
       });
     }
 
+    const r2 = require('../services/r2Service');
+    const stored = await r2.storeMediaPreferR2({
+      schoolId: String(school._id),
+      folder: 'subscription-proofs',
+      fileName: `sub-${String(transactionId).trim().slice(0, 40)}.jpg`,
+      mimeType: r2.mimeFromDataUrl(proofImage),
+      fileData: proofImage,
+    });
+
     const payment = await Payment.create({
       schoolId: school._id,
       schoolName: school.schoolName,
@@ -268,7 +277,10 @@ exports.createPayment = async (req, res) => {
       methodLabel: method.label,
       accountDetail: method.accountDetail,
       transactionId: String(transactionId).trim(),
-      proofImage: String(proofImage),
+      proofImage: stored.fileData || '',
+      storageKey: stored.storageKey || '',
+      storageProvider: stored.storageProvider || 'mongo',
+      proofSize: stored.size || 0,
       notes: String(notes || '').trim(),
       status: 'pending',
     });
@@ -280,6 +292,7 @@ exports.createPayment = async (req, res) => {
     // still return id + status for this create response without stripping (school needs confirm).
     const safe = payment.toObject();
     if (safe.proofImage) safe.proofImage = '[attached]';
+    if (safe.storageKey) safe.storageKey = '[stored]';
 
     res.status(201).json({
       success: true,
@@ -332,7 +345,9 @@ exports.listAllPayments = async (req, res) => {
     const filter = {};
     if (req.query.status) filter.status = req.query.status;
     const payments = await Payment.find(filter).sort({ createdAt: -1 }).limit(100);
-    res.json({ success: true, payments });
+    const r2 = require('../services/r2Service');
+    const resolved = await r2.resolveMediaList(payments, { dataField: 'proofImage' });
+    res.json({ success: true, payments: resolved });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

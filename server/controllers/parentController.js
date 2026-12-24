@@ -204,7 +204,11 @@ exports.getMyConversation = async (req, res) => {
       await conversation.save();
     }
     await Parent.findByIdAndUpdate(req.parentId, { lastSeenAt: new Date() });
-    res.json({ conversation, messages });
+    const r2 = require('../services/r2Service');
+    res.json({
+      conversation,
+      messages: await r2.resolveMediaList(messages, { dataField: 'mediaData' }),
+    });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message, code: err.code || undefined });
   }

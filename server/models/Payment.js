@@ -10,8 +10,11 @@ const PaymentSchema = new mongoose.Schema({
   methodLabel: { type: String, required: true },
   accountDetail: { type: String, default: '' },
   transactionId: { type: String, required: true, trim: true },
-  /** Payment screenshot (JazzCash/EP/bank receipt) as data-URL — required on submit */
+  /** Legacy base64 data-URL when storageProvider === 'mongo'. Empty when R2. */
   proofImage: { type: String, default: '' },
+  storageKey: { type: String, default: '' },
+  storageProvider: { type: String, enum: ['mongo', 'r2'], default: 'mongo' },
+  proofSize: { type: Number, default: 0 },
   notes: { type: String, default: '', trim: true },
   status: {
     type: String,

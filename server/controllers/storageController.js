@@ -64,14 +64,30 @@ exports.deleteStorageFile = async (req, res) => {
     } else if (kind === 'fee_screenshot') {
       const pay = await FeePayment.findById(id);
       if (!pay || String(pay.schoolId) !== schoolId) return res.status(404).json({ error: 'Payment not found.' });
-      freed = storage.byteLenOfString(pay.screenshot);
+      freed = Number(pay.screenshotSize) > 0
+        ? Number(pay.screenshotSize)
+        : storage.byteLenOfString(pay.screenshot);
+      if (pay.storageProvider === 'r2' && pay.storageKey) {
+        await r2.deleteObject(pay.storageKey);
+      }
       pay.screenshot = '';
+      pay.storageKey = '';
+      pay.storageProvider = 'mongo';
+      pay.screenshotSize = 0;
       await pay.save();
     } else if (kind === 'chat_media') {
       const msg = await Message.findById(id);
       if (!msg || String(msg.schoolId) !== schoolId) return res.status(404).json({ error: 'Message not found.' });
-      freed = storage.byteLenOfString(msg.mediaData);
+      freed = Number(msg.mediaSize) > 0
+        ? Number(msg.mediaSize)
+        : storage.byteLenOfString(msg.mediaData);
+      if (msg.storageProvider === 'r2' && msg.storageKey) {
+        await r2.deleteObject(msg.storageKey);
+      }
       msg.mediaData = '';
+      msg.storageKey = '';
+      msg.storageProvider = 'mongo';
+      msg.mediaSize = 0;
       msg.mediaType = 'none';
       if (!msg.text) msg.text = '[Attachment removed to free storage]';
       await msg.save();

@@ -5,6 +5,7 @@ const { isValidChatImage, isValidChatAudio } = require('../utils/mediaValidation
 const { chatCapsForPlan, effectivePlanKey, planAllows } = require('../config/moduleAccess');
 const fcmService = require('../services/fcmService');
 const storage = require('../services/storageService');
+const r2 = require('../services/r2Service');
 const Parent = require('../models/Parent');
 const Teacher = require('../models/Teacher');
 
@@ -101,9 +102,20 @@ exports.postMessage = async (conversation, senderType, payload) => {
 
   if (text.length > 4000) throw new Error('Message is too long.');
 
+  let storedMedia = { storageProvider: 'mongo', storageKey: '', fileData: '', size: 0 };
+  let mediaBytes = 0;
   if (mediaType !== 'none' && mediaData) {
-    const mediaBytes = storage.byteLenOfString(mediaData);
+    mediaBytes = storage.byteLenOfString(mediaData);
     await storage.assertCanUpload(conversation.schoolId, mediaBytes);
+    const ext = mediaType === 'audio' ? 'webm' : 'jpg';
+    storedMedia = await r2.storeMediaPreferR2({
+      schoolId: String(conversation.schoolId),
+      folder: mediaType === 'audio' ? 'chat-audio' : 'chat-images',
+      fileName: `chat-${Date.now()}.${ext}`,
+      mimeType: r2.mimeFromDataUrl(mediaData),
+      fileData: mediaData,
+    });
+    mediaBytes = storedMedia.size || mediaBytes;
   }
 
   let replyTo = undefined;
@@ -116,19 +128,28 @@ exports.postMessage = async (conversation, senderType, payload) => {
     };
   }
 
-  const mediaBytes = (mediaType !== 'none' && mediaData) ? storage.byteLenOfString(mediaData) : 0;
   const message = await Message.create({
     schoolId: conversation.schoolId,
     conversationId: conversation._id,
     senderType,
     text,
     mediaType,
-    mediaData: mediaType === 'none' ? '' : mediaData,
+    mediaData: mediaType === 'none' ? '' : (storedMedia.fileData || ''),
+    storageKey: mediaType === 'none' ? '' : (storedMedia.storageKey || ''),
+    storageProvider: mediaType === 'none' ? 'mongo' : (storedMedia.storageProvider || 'mongo'),
+    mediaSize: mediaType === 'none' ? 0 : (mediaBytes || 0),
+    mediaMime: mediaType === 'none' ? '' : r2.mimeFromDataUrl(mediaData),
     readAt: null,
     replyTo: replyTo || undefined,
   });
   if (mediaBytes > 0) {
     await storage.addUsedBytes(conversation.schoolId, mediaBytes).catch(() => {});
+  }
+
+  // Return message with playable URL for client
+  if (message.storageProvider === 'r2' && message.storageKey) {
+    const resolved = await r2.resolveMediaUrl(message, { dataField: 'mediaData' });
+    Object.assign(message._doc || message, { mediaData: resolved.mediaData });
   }
 
   conversation.lastMessageAt = message.createdAt;

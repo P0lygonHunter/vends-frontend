@@ -118,7 +118,11 @@ exports.getMyConversation = async (req, res) => {
     }
 
     await Teacher.findByIdAndUpdate(req.teacherId, { lastSeenAt: new Date() });
-    res.json({ conversation, messages });
+    const r2 = require('../services/r2Service');
+    res.json({
+      conversation,
+      messages: await r2.resolveMediaList(messages, { dataField: 'mediaData' }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

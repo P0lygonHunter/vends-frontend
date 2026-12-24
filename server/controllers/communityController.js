@@ -289,7 +289,11 @@ exports.openConversation = async (req, res) => {
     const populated = await Conversation.findById(conversation._id)
       .populate('parentId', 'name phone photo lastSeenAt')
       .populate('teacherId', 'name phone photo lastSeenAt');
-    res.json({ conversation: populated, messages });
+    const r2 = require('../services/r2Service');
+    res.json({
+      conversation: populated,
+      messages: await r2.resolveMediaList(messages, { dataField: 'mediaData' }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -305,7 +309,11 @@ exports.getConversationMessages = async (req, res) => {
       conversation.unreadByAdmin = 0;
       await conversation.save();
     }
-    res.json({ conversation, messages });
+    const r2 = require('../services/r2Service');
+    res.json({
+      conversation,
+      messages: await r2.resolveMediaList(messages, { dataField: 'mediaData' }),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

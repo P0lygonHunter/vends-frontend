@@ -2316,7 +2316,7 @@ export default function CEODashboard() {
                                 <td className="px-4 py-3 text-sm">{p.methodLabel}</td>
                                 <td className="px-4 py-3 text-sm font-mono text-xs">{p.transactionId}</td>
                                 <td className="px-4 py-3 text-sm">
-                                  {p.proofImage && String(p.proofImage).startsWith('data:image') ? (
+                                  {p.proofImage && (String(p.proofImage).startsWith('data:image') || String(p.proofImage).startsWith('http')) ? (
                                     <button
                                       type="button"
                                       onClick={() => setProofPreview({ src: p.proofImage, school: p.schoolName, txn: p.transactionId })}

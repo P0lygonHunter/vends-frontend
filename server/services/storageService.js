@@ -19,10 +19,10 @@ function effectiveQuota(school) {
 
 async function recalculateUsedBytes(schoolId) {
   const [docs, fees, messages, school] = await Promise.all([
-    StudentDocument.find({ schoolId }).select('size fileData fileName mimeType category name createdAt studentId').lean(),
-    FeePayment.find({ schoolId }).select('screenshot amount method createdAt receiptNumber').lean().catch(() => []),
+    StudentDocument.find({ schoolId }).select('size fileData fileName mimeType category name createdAt studentId storageProvider storageKey').lean(),
+    FeePayment.find({ schoolId }).select('screenshot screenshotSize storageProvider storageKey amount method createdAt receiptNumber').lean().catch(() => []),
     Message.find({ schoolId, mediaType: { $in: ['image', 'audio'] } })
-      .select('mediaType mediaData text createdAt conversationId senderType').lean(),
+      .select('mediaType mediaData mediaSize storageProvider storageKey text createdAt conversationId senderType').lean(),
     School.findById(schoolId).select('brandLogo storageIncludedBytes storageAddonBytes storageQuotaBytes').lean(),
   ]);
 
@@ -35,20 +35,27 @@ async function recalculateUsedBytes(schoolId) {
     files.push({
       id: String(d._id), kind: 'document', name: d.name || d.fileName || 'Document',
       category: d.category || 'Document', sizeBytes: size, createdAt: d.createdAt,
-      ref: { studentId: d.studentId },
+      ref: { studentId: d.studentId }, storageProvider: d.storageProvider || 'mongo',
     });
   }
   for (const f of fees || []) {
-    const size = byteLenOfString(f.screenshot);
-    if (size <= 0) continue;
-    used += size;
+    const size = Number(f.screenshotSize) > 0
+      ? Number(f.screenshotSize)
+      : byteLenOfString(f.screenshot);
+    if (size <= 0 && !(f.storageKey)) continue;
+    const sz = size > 0 ? size : 0;
+    if (sz <= 0) continue;
+    used += sz;
     files.push({
       id: String(f._id), kind: 'fee_screenshot', name: `Fee receipt ${f.receiptNumber || ''}`.trim(),
-      category: 'Fee screenshot', sizeBytes: size, createdAt: f.createdAt, ref: {},
+      category: 'Fee screenshot', sizeBytes: sz, createdAt: f.createdAt, ref: {},
+      storageProvider: f.storageProvider || 'mongo',
     });
   }
   for (const m of messages || []) {
-    const size = byteLenOfString(m.mediaData);
+    const size = Number(m.mediaSize) > 0
+      ? Number(m.mediaSize)
+      : byteLenOfString(m.mediaData);
     if (size <= 0) continue;
     used += size;
     files.push({
@@ -57,6 +64,7 @@ async function recalculateUsedBytes(schoolId) {
       category: m.mediaType === 'audio' ? 'Chat audio' : 'Chat image',
       sizeBytes: size, createdAt: m.createdAt,
       ref: { conversationId: m.conversationId, senderType: m.senderType },
+      storageProvider: m.storageProvider || 'mongo',
     });
   }
   if (school?.brandLogo) {

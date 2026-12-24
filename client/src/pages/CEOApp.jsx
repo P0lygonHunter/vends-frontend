@@ -463,7 +463,7 @@ export default function CEOApp() {
         {filtered.map((p) => (
           <div key={p._id} className="bg-white rounded-2xl border p-4 shadow-sm" style={{ borderColor: '#e2e8f0' }}>
             <div className="flex gap-3">
-              {p.proofImage && String(p.proofImage).startsWith('data:image') ? (
+              {p.proofImage && (String(p.proofImage).startsWith('data:image') || String(p.proofImage).startsWith('http')) ? (
                 <button type="button" onClick={() => setProof({ src: p.proofImage, school: p.schoolName, txn: p.transactionId })} className="shrink-0">
                   <img src={p.proofImage} alt="" className="h-16 w-16 rounded-xl object-cover border" style={{ borderColor: '#e2e8f0' }} />
                 </button>

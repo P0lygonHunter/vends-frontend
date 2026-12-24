@@ -7,6 +7,7 @@ const mongoose = require('mongoose');
 const { notifyPaymentReceived } = require('../services/notificationService');
 
 const storage = require('../services/storageService');
+const r2 = require('../services/r2Service');
 const MAX_SCREENSHOT_CHARS = 1500000; // ~1MB base64 (~750KB image) safety limit
 const ALLOWED_SCREENSHOT_PREFIXES = ['data:image/jpeg', 'data:image/jpg', 'data:image/png', 'data:image/webp'];
 
@@ -35,9 +36,10 @@ exports.getFeePayments = async (req, res) => {
   try {
     const fee = await FeeRecord.findById(req.params.id);
     if (!fee) return res.status(404).json({ error: 'Fee record not found.' });
-    res.json(await FeePayment.find({ feeRecordId: fee._id, schoolId: fee.schoolId })
+    const list = await FeePayment.find({ feeRecordId: fee._id, schoolId: fee.schoolId })
       .populate('studentId', 'name rollNumber')
-      .sort({ paidAt: -1 }));
+      .sort({ paidAt: -1 });
+    res.json(await r2.resolveMediaList(list, { dataField: 'screenshot' }));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -52,7 +54,7 @@ exports.getPendingVerifications = async (req, res) => {
       .populate('studentId', 'name rollNumber phone email')
       .populate('feeRecordId', 'feeType month amount paid balance')
       .sort({ createdAt: -1 });
-    res.json(list);
+    res.json(await r2.resolveMediaList(list, { dataField: 'screenshot' }));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -149,9 +151,24 @@ exports.recordFeePayment = async (feeRecordId, { amount, method, reference = '',
       const status = method === 'Cash' ? 'Completed' : 'Pending Verification';
       const receiptNumber = `REC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
 
-      const shotBytes = screenshot ? storage.byteLenOfString(screenshot) : 0;
-      if (shotBytes > 0) {
+      let shotBytes = 0;
+      let storedShot = { storageProvider: 'mongo', storageKey: '', fileData: '', size: 0 };
+      if (hasScreenshot) {
+        shotBytes = storage.byteLenOfString(screenshot);
         await storage.assertCanUpload(fee.schoolId, shotBytes);
+        // Upload outside transaction if R2 — but we still store result in create.
+        // storeMediaPreferR2 is network I/O; do it before create payload.
+      }
+
+      if (hasScreenshot) {
+        storedShot = await r2.storeMediaPreferR2({
+          schoolId: String(fee.schoolId),
+          folder: 'fee-screenshots',
+          fileName: `fee-${receiptNumber}.jpg`,
+          mimeType: r2.mimeFromDataUrl(screenshot),
+          fileData: screenshot,
+        });
+        shotBytes = storedShot.size || shotBytes;
       }
 
       const created = await FeePayment.create([{
@@ -161,7 +178,10 @@ exports.recordFeePayment = async (feeRecordId, { amount, method, reference = '',
         amount: Number(amount),
         method,
         reference: trimmedReference,
-        screenshot: screenshot || '',
+        screenshot: storedShot.fileData || '',
+        storageKey: storedShot.storageKey || '',
+        storageProvider: storedShot.storageProvider || 'mongo',
+        screenshotSize: shotBytes || 0,
         status,
         receiptNumber,
         paidAt: new Date()

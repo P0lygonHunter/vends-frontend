@@ -11,8 +11,12 @@ const FeePaymentSchema = new mongoose.Schema({
     required: true
   },
   reference: { type: String, trim: true, default: '' },
-  // Base64 data URL – size & mime validated in controller. Prefer cloud storage later.
+  /** Legacy base64 data-URL when storageProvider === 'mongo'. Empty when R2. */
   screenshot: { type: String, default: '' },
+  /** R2 object key when storageProvider === 'r2' */
+  storageKey: { type: String, default: '' },
+  storageProvider: { type: String, enum: ['mongo', 'r2'], default: 'mongo' },
+  screenshotSize: { type: Number, default: 0 },
   status: {
     type: String,
     enum: ['Completed', 'Pending Verification', 'Rejected'],
@@ -30,4 +34,3 @@ FeePaymentSchema.index({ schoolId: 1, status: 1 });
 FeePaymentSchema.index({ schoolId: 1, method: 1, paidAt: -1 });
 
 module.exports = mongoose.model('FeePayment', FeePaymentSchema);
-

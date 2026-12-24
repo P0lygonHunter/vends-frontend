@@ -303,7 +303,7 @@ export default function Fees() {
               <div key={p._id} className="p-4 flex flex-col sm:flex-row gap-4 items-start">
                 {/* Thumbnail proof — click opens in-page modal (CEO style) */}
                 <div className="shrink-0">
-                  {p.screenshot && String(p.screenshot).startsWith('data:image') ? (
+                  {p.screenshot && (String(p.screenshot).startsWith('data:image') || String(p.screenshot).startsWith('http')) ? (
                     <button
                       type="button"
                       onClick={() =>

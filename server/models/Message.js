@@ -6,7 +6,13 @@ const MessageSchema = new mongoose.Schema({
   senderType: { type: String, enum: ['admin', 'parent', 'teacher'], required: true },
   text: { type: String, default: '', trim: true, maxlength: 4000 },
   mediaType: { type: String, enum: ['none', 'image', 'audio'], default: 'none' },
+  /** Legacy base64 when storageProvider === 'mongo'. Empty when R2. */
   mediaData: { type: String, default: '' },
+  /** R2 object key when storageProvider === 'r2' */
+  storageKey: { type: String, default: '' },
+  storageProvider: { type: String, enum: ['mongo', 'r2'], default: 'mongo' },
+  mediaSize: { type: Number, default: 0 },
+  mediaMime: { type: String, default: '' },
   readAt: { type: Date, default: null },
   editedAt: { type: Date, default: null },
   /** WhatsApp-style reply quote */
