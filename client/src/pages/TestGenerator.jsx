@@ -233,8 +233,8 @@ return (
             .board-row .ur { flex: 1; text-align: right; direction: rtl; font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', serif; }
             .template-badge { font-size: 11px; color: #64748b; margin-bottom: 6px; }
             .tg-watermark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 90%; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow: visible; }
-            .tg-watermark span { font-size: clamp(24px, 4vw, 44px); font-weight: 800; color: rgba(15,23,42,0.07); transform: rotate(-30deg); white-space: nowrap; text-transform: uppercase; line-height: 1.2; }
-            .tg-watermark img { max-width: 200px; max-height: 200px; opacity: 0.08; transform: rotate(-25deg); object-fit: contain; }
+            .tg-watermark span { font-size: clamp(28px, 4.5vw, 52px); font-weight: 800; color: rgba(15,23,42,0.1); transform: rotate(-30deg); white-space: nowrap; text-transform: uppercase; line-height: 1.2; }
+            .tg-watermark img { max-width: 220px; max-height: 220px; opacity: 0.12; transform: rotate(-25deg); object-fit: contain; }
             .printable-paper-area { position: relative; overflow: visible; min-height: 420px; }
             .printable-paper-inner { position: relative; z-index: 1; }
             @media print {

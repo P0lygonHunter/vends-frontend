@@ -59,11 +59,11 @@ async function buildDateSheetPdf({ schoolName, sheetName, subtitle, rows, body }
   } else {
     let y = doc.y;
     doc.fontSize(9).fillColor('#475569');
-    doc.text('Date', 50, y, { width: 78 });
-    doc.text('Day', 128, y, { width: 68 });
-    doc.text('Subject', 196, y, { width: 130 });
-    doc.text('Class', 326, y, { width: 110 });
-    doc.text('Time', 436, y, { width: 109 });
+    doc.text('Date', 50, y, { width: 72 });
+    doc.text('Day', 122, y, { width: 62 });
+    doc.text('Subject', 184, y, { width: 120 });
+    doc.text('Class', 304, y, { width: 100 });
+    doc.text('Time', 404, y, { width: 141 });
     y += 14;
     doc.strokeColor('#94a3b8').moveTo(50, y).lineTo(545, y).stroke();
     y += 8;
@@ -73,13 +73,15 @@ async function buildDateSheetPdf({ schoolName, sheetName, subtitle, rows, body }
         doc.addPage();
         y = 50;
       }
-      const timeStr = `${r.time || '—'}${r.session ? ` (${r.session})` : ''}`;
-      doc.fontSize(10).fillColor('#0f172a');
-      doc.text(String(r.date || '—'), 50, y, { width: 78 });
-      doc.text(String(r.day || ''), 128, y, { width: 68 });
-      doc.text(String(r.subject || '—'), 196, y, { width: 130 });
-      doc.text(String(r.className || ''), 326, y, { width: 110 });
-      doc.text(timeStr, 436, y, { width: 109 });
+      const timeStr = r.session
+        ? `${r.time || '—'} (${r.session})`
+        : (r.time || '—');
+      doc.fontSize(9).fillColor('#0f172a');
+      doc.text(String(r.date || '—'), 50, y, { width: 72 });
+      doc.text(String(r.day || ''), 122, y, { width: 62 });
+      doc.text(String(r.subject || '—'), 184, y, { width: 120 });
+      doc.text(String(r.className || ''), 304, y, { width: 100 });
+      doc.text(timeStr, 404, y, { width: 141 });
       y += 18;
       if (i < list.length - 1) {
         doc.strokeColor('#e2e8f0').moveTo(50, y).lineTo(545, y).stroke();
@@ -162,9 +164,24 @@ async function buildResultCardPdf({
   body,
   fatherName,
   remarks,
+  principalSig,
+  teacherSig,
 }) {
   const doc = new PDFDocument({ margin: 50, size: 'A4' });
   const pending = bufferFromDoc(doc);
+
+  // Soft diagonal watermark (school name)
+  const wm = String(schoolName || '').trim();
+  if (wm) {
+    doc.save();
+    doc.fillColor('#0f172a').opacity(0.07);
+    doc.fontSize(48);
+    doc.rotate(-28, { origin: [300, 420] });
+    doc.text(wm.toUpperCase(), 80, 400, { width: 480, align: 'center', lineBreak: false });
+    doc.restore();
+    doc.opacity(1);
+  }
+
   drawHeader(doc, schoolName, examName || 'Result Card', 'Student examination result');
 
   const infoY = doc.y;
@@ -192,7 +209,7 @@ async function buildResultCardPdf({
     let sumO = 0;
     let sumT = 0;
     list.forEach((s, i) => {
-      if (y > 700) {
+      if (y > 680) {
         doc.addPage();
         y = 50;
       }
@@ -214,28 +231,39 @@ async function buildResultCardPdf({
       y += 20;
     });
 
-    doc.y = y + 8;
+    doc.y = y + 10;
     doc.strokeColor('#e2e8f0').moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-    doc.moveDown(0.6);
+    doc.moveDown(0.7);
+
     const pctAll = sumT > 0 ? ((sumO / sumT) * 100).toFixed(2) : '0.00';
-    doc.fontSize(12).fillColor('#1e40af');
-    doc.text(`Total: ${sumO} / ${sumT}    ${pctAll}%    Grade: ${letterGrade(Number(pctAll))}`, {
-      align: 'center',
-    });
+    const og = letterGrade(Number(pctAll));
+    // One clean summary line (no wrap)
+    doc.fontSize(11).fillColor('#1e40af');
+    const summary = `Total: ${sumO}/${sumT}   |   ${pctAll}%   |   Grade: ${og}`;
+    doc.text(summary, 50, doc.y, { width: 495, align: 'center', lineBreak: false });
+
     if (remarks) {
-      doc.moveDown(0.6);
+      doc.moveDown(0.7);
       doc.fontSize(10).fillColor('#334155').text(`Remarks: ${remarks}`, { width: 495 });
     }
   }
 
-  doc.moveDown(1.2);
+  doc.moveDown(1.4);
   const sigY = doc.y;
-  doc.fontSize(9).fillColor('#64748b');
-  doc.text('________________', 50, sigY, { width: 180, align: 'center' });
-  doc.text('________________', 365, sigY, { width: 180, align: 'center' });
-  doc.text('Class Teacher', 50, sigY + 14, { width: 180, align: 'center' });
-  doc.text('Principal', 365, sigY + 14, { width: 180, align: 'center' });
-  doc.y = sigY + 40;
+  const drawSig = (dataUrl, x, label) => {
+    try {
+      if (dataUrl && String(dataUrl).startsWith('data:image')) {
+        doc.image(dataUrl, x + 20, sigY, { width: 100, height: 36, fit: [100, 36] });
+        doc.fontSize(9).fillColor('#64748b').text(label, x, sigY + 40, { width: 140, align: 'center' });
+        return;
+      }
+    } catch (_) {}
+    doc.strokeColor('#94a3b8').moveTo(x + 10, sigY + 28).lineTo(x + 130, sigY + 28).stroke();
+    doc.fontSize(9).fillColor('#64748b').text(label, x, sigY + 32, { width: 140, align: 'center' });
+  };
+  drawSig(teacherSig, 50, 'Class Teacher');
+  drawSig(principalSig, 365, 'Principal');
+  doc.y = sigY + 58;
 
   drawFooter(doc, '');
   doc.end();
@@ -243,11 +271,12 @@ async function buildResultCardPdf({
 }
 
 function letterGrade(pct) {
-  if (pct >= 90) return 'A+';
-  if (pct >= 80) return 'A';
-  if (pct >= 70) return 'B';
-  if (pct >= 60) return 'C';
-  if (pct >= 50) return 'D';
+  const p = Number(pct) || 0;
+  if (p >= 80) return 'A+';
+  if (p >= 70) return 'A';
+  if (p >= 60) return 'B';
+  if (p >= 50) return 'C';
+  if (p >= 33) return 'D';
   return 'F';
 }
 

@@ -232,12 +232,16 @@ const sendResultToParent = async () => {
           rollNo: roll || st.rollNumber || '',
           examName: meta.examTitle || meta.examName || '',
           studentName: meta.studentName || st.name || '',
+          fatherName: meta.fatherName || '',
           className: meta.className || st.className || '',
+          remarks: meta.remarks || '',
           subjects: subjects.map((s) => ({
             name: s.name || '',
             obtained: s.obtained,
             total: s.total,
           })),
+          principalSig: sigPrincipal || '',
+          teacherSig: sigTeacher || '',
         },
         rollNumber: roll || st.rollNumber || '',
       };
@@ -257,8 +261,8 @@ const sendResultToParent = async () => {
     <div className="app-container" style={{ display: 'flex', minHeight: '100vh', background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <style>{`
         .rc-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; opacity:1; }
-        .rc-watermark span { font-size:42px; font-weight:700; color:rgba(15,23,42,0.045); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; letter-spacing:0.08em; }
-        .rc-watermark img { max-width:42%; max-height:42%; opacity:0.06; transform:rotate(-18deg); object-fit:contain; }
+        .rc-watermark span { font-size:48px; font-weight:800; color:rgba(15,23,42,0.09); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; letter-spacing:0.06em; }
+        .rc-watermark img { max-width:45%; max-height:45%; opacity:0.1; transform:rotate(-18deg); object-fit:contain; }
         .vends-card { background: var(--app-card, #ffffff); border: 1px solid var(--app-border, #e2e8f0); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); color: var(--app-text, #0f172a); }
         .vends-input { background: var(--app-input-bg, #fff) !important; color: var(--app-text, #0f172a) !important; border-color: var(--app-border, #cbd5e1) !important; }
         .vends-label { color: var(--app-muted, #475569) !important; }

@@ -1099,6 +1099,8 @@ exports.buildActionPdf = async (req, res) => {
         body,
         fatherName: meta.fatherName || '',
         remarks: meta.remarks || '',
+        principalSig: meta.principalSig || '',
+        teacherSig: meta.teacherSig || '',
       });
       fileName = `Result-${String(meta.rollNo || meta.studentName || 'student').replace(/[^\w.-]+/g, '_').slice(0, 40)}.pdf`;
       const lang = school.messageLanguage === 'en' ? 'en' : 'ur';
