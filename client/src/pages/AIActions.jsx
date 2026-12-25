@@ -813,7 +813,7 @@ export default function AIActions() {
   const sendDateSheetFromPicker = async () => {
     if (!dsPick?.action) return
     const action = dsPick.action
-    const text = String(action.body || '').trim()
+    let text = String(action.body || '').trim()
     if (!text) {
       setMsg('Draft has no message text')
       return
@@ -834,6 +834,36 @@ export default function AIActions() {
     const seen = new Set()
 
     try {
+      // Build PDF once for whole fan-out (same attachment for all recipients)
+      let media = null
+      try {
+        const { data: pdf } = await axios.post(
+          `${API_BASE_URL}/ai/actions/build-pdf`,
+          {
+            type: 'date_sheet',
+            body: text,
+            studentName: action.studentName,
+            grade: action.grade,
+            meta: {
+              ...(action.meta || {}),
+              sheetName: action.meta?.sheetName || action.studentName || 'Date Sheet',
+              classNames: selectedClasses,
+            },
+          },
+          { headers: h() }
+        )
+        if (pdf?.dataUrl) {
+          media = { mediaType: 'file', mediaData: pdf.dataUrl, fileName: pdf.fileName || 'DateSheet.pdf' }
+          if (pdf.caption) text = pdf.caption
+        } else {
+          throw new Error('PDF empty')
+        }
+      } catch (e) {
+        throw new Error(
+          e?.response?.data?.error || e.message || 'Date sheet PDF ban nahi hui — text-only send band hai'
+        )
+      }
+
       if (selectedClasses.length) {
         const [contacts, students] = await Promise.all([fetchParentContacts(), fetchStudents(schoolId)])
         const targets = (students || []).filter((s) => {
@@ -856,7 +886,7 @@ export default function AIActions() {
           if (pid && seen.has(pid)) continue
           if (pid) seen.add(pid)
           try {
-            await sendToParentContact(contact, text)
+            await sendToParentContact(contact, text, media)
             parentSent += 1
           } catch {
             parentFail += 1
@@ -876,7 +906,8 @@ export default function AIActions() {
               name: t.name,
               phone: t.phone,
             },
-            text
+            text,
+            media
           )
           teacherSent += 1
         } catch {

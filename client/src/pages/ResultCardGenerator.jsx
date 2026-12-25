@@ -256,22 +256,17 @@ const sendResultToParent = async () => {
   return (
     <div className="app-container" style={{ display: 'flex', minHeight: '100vh', background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <style>{`
-        .rc-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; }
-        .rc-watermark span { font-size:28px; font-weight:600; color:rgba(15,23,42,0.018); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; letter-spacing:0.06em; }
-        .rc-watermark img { max-width:38%; max-height:38%; opacity:0.03; transform:rotate(-18deg); object-fit:contain; }
+        .rc-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; opacity:1; }
+        .rc-watermark span { font-size:42px; font-weight:700; color:rgba(15,23,42,0.045); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; letter-spacing:0.08em; }
+        .rc-watermark img { max-width:42%; max-height:42%; opacity:0.06; transform:rotate(-18deg); object-fit:contain; }
         .vends-card { background: var(--app-card, #ffffff); border: 1px solid var(--app-border, #e2e8f0); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); color: var(--app-text, #0f172a); }
         .vends-input { background: var(--app-input-bg, #fff) !important; color: var(--app-text, #0f172a) !important; border-color: var(--app-border, #cbd5e1) !important; }
         .vends-label { color: var(--app-muted, #475569) !important; }
         .template-thumb { background: var(--app-card, #fff) !important; border-color: var(--app-border, #e2e8f0) !important; color: var(--app-text) !important; }
         .template-thumb.active { background: var(--brand-soft, #e0f2fe) !important; border-color: #0284c7 !important; }
         html[data-scheme="dark"] .printable-card-area { background: #ffffff !important; color: #0f172a !important; }
-        /* Do NOT inherit light dark-theme text into white card */
-        html[data-scheme="dark"] .printable-card-area td,
-        html[data-scheme="dark"] .printable-card-area p,
-        html[data-scheme="dark"] .printable-card-area div,
-        html[data-scheme="dark"] .printable-card-area span,
-        html[data-scheme="dark"] .printable-card-area strong,
-        html[data-scheme="dark"] .printable-card-area h2 {
+        /* Body text readable on white card; do NOT override colored pills (Total/%/Grade) */
+        html[data-scheme="dark"] .printable-card-area table tbody td {
           color: #0f172a !important;
         }
         html[data-scheme="dark"] .printable-card-area thead th {
