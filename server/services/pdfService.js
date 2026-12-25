@@ -167,40 +167,56 @@ async function buildResultCardPdf({
   principalSig,
   teacherSig,
 }) {
-  const doc = new PDFDocument({ margin: 50, size: 'A4' });
+  const doc = new PDFDocument({ margin: 48, size: 'A4' });
   const pending = bufferFromDoc(doc);
 
-  // Soft diagonal watermark (school name)
+  // Watermark BEHIND content — fixed page coords, does not shift cursor
   const wm = String(schoolName || '').trim();
   if (wm) {
     doc.save();
-    doc.fillColor('#0f172a').opacity(0.07);
-    doc.fontSize(48);
-    doc.rotate(-28, { origin: [300, 420] });
-    doc.text(wm.toUpperCase(), 80, 400, { width: 480, align: 'center', lineBreak: false });
+    doc.fillOpacity(0.08);
+    doc.fillColor('#0f172a');
+    doc.fontSize(52);
+    const cx = doc.page.width / 2;
+    const cy = doc.page.height / 2;
+    doc.translate(cx, cy);
+    doc.rotate(-28);
+    doc.text(wm.toUpperCase(), -220, -10, { width: 440, align: 'center', lineBreak: false });
     doc.restore();
-    doc.opacity(1);
   }
 
-  drawHeader(doc, schoolName, examName || 'Result Card', 'Student examination result');
+  // Header — school name dark black (like screen templates 2/3 presence)
+  doc.fontSize(18).fillColor('#0f172a').text(String(schoolName || 'School').toUpperCase(), 48, 48, {
+    width: 499,
+    align: 'center',
+  });
+  doc.moveDown(0.2);
+  doc.fontSize(13).fillColor('#1e40af').text(String(examName || 'Result Card'), { align: 'center' });
+  doc.moveDown(0.15);
+  doc.fontSize(9).fillColor('#64748b').text('Student examination result', { align: 'center' });
+  doc.moveDown(0.5);
+  const lineY = doc.y;
+  doc.strokeColor('#0f172a').lineWidth(1.2).moveTo(48, lineY).lineTo(547, lineY).stroke();
+  doc.moveDown(0.7);
 
+  // Student info 2x2
   const infoY = doc.y;
-  doc.fontSize(11).fillColor('#0f172a');
-  doc.text(`Student: ${studentName || '—'}`, 50, infoY, { width: 240 });
-  doc.text(`Roll No: ${rollNo || '—'}`, 300, infoY, { width: 240 });
-  doc.text(`Father: ${fatherName || '—'}`, 50, infoY + 16, { width: 240 });
-  doc.text(`Class: ${className || '—'}`, 300, infoY + 16, { width: 240 });
-  doc.y = infoY + 40;
+  doc.fontSize(10).fillColor('#0f172a');
+  doc.text(`Student: ${studentName || '—'}`, 48, infoY, { width: 250 });
+  doc.text(`Roll No: ${rollNo || '—'}`, 310, infoY, { width: 230 });
+  doc.text(`Father: ${fatherName || '—'}`, 48, infoY + 16, { width: 250 });
+  doc.text(`Class: ${className || '—'}`, 310, infoY + 16, { width: 230 });
+  doc.y = infoY + 38;
 
   let list = Array.isArray(subjects) && subjects.length ? subjects : parseSubjectsFromBody(body);
   if (!list.length && body) {
-    doc.fontSize(10).fillColor('#334155').text(String(body), { width: 495, align: 'left', lineGap: 2 });
+    doc.fontSize(10).fillColor('#334155').text(String(body), { width: 499, align: 'left', lineGap: 2 });
   } else {
     let y = doc.y;
-    doc.rect(50, y, 495, 22).fill('#0f172a');
+    doc.rect(48, y, 499, 22).fill('#0f172a');
     doc.fillColor('#ffffff').fontSize(10);
-    doc.text('#', 58, y + 6, { width: 28 });
-    doc.text('Subject', 90, y + 6, { width: 200 });
+    doc.text('#', 56, y + 6, { width: 28 });
+    doc.text('Subject', 88, y + 6, { width: 200 });
     doc.text('Max', 300, y + 6, { width: 70, align: 'center' });
     doc.text('Obtained', 380, y + 6, { width: 80, align: 'center' });
     doc.text('Grade', 470, y + 6, { width: 65, align: 'center' });
@@ -211,61 +227,73 @@ async function buildResultCardPdf({
     list.forEach((s, i) => {
       if (y > 680) {
         doc.addPage();
-        y = 50;
+        y = 48;
       }
       const o = Number(s.obtained) || 0;
-      const t = Number(s.total) || 0;
+      const tot = Number(s.total) || 0;
       sumO += o;
-      sumT += t;
-      const pct = t > 0 ? (o / t) * 100 : 0;
+      sumT += tot;
+      const pct = tot > 0 ? (o / tot) * 100 : 0;
       const grade = letterGrade(pct);
-      if (i % 2 === 1) {
-        doc.rect(50, y - 2, 495, 20).fill('#f8fafc');
-      }
+      if (i % 2 === 1) doc.rect(48, y - 2, 499, 20).fill('#f8fafc');
       doc.fillColor('#0f172a').fontSize(10);
-      doc.text(String(i + 1), 58, y, { width: 28 });
-      doc.text(String(s.name || s.subject || '—'), 90, y, { width: 200 });
-      doc.text(String(t || '—'), 300, y, { width: 70, align: 'center' });
+      doc.text(String(i + 1), 56, y, { width: 28 });
+      doc.text(String(s.name || s.subject || '—'), 88, y, { width: 200 });
+      doc.text(String(tot || '—'), 300, y, { width: 70, align: 'center' });
       doc.text(String(o), 380, y, { width: 80, align: 'center' });
       doc.text(grade, 470, y, { width: 65, align: 'center' });
       y += 20;
     });
 
     doc.y = y + 10;
-    doc.strokeColor('#e2e8f0').moveTo(50, doc.y).lineTo(545, doc.y).stroke();
-    doc.moveDown(0.7);
+    doc.strokeColor('#e2e8f0').moveTo(48, doc.y).lineTo(547, doc.y).stroke();
+    doc.moveDown(0.65);
 
     const pctAll = sumT > 0 ? ((sumO / sumT) * 100).toFixed(2) : '0.00';
     const og = letterGrade(Number(pctAll));
-    // One clean summary line (no wrap)
     doc.fontSize(11).fillColor('#1e40af');
-    const summary = `Total: ${sumO}/${sumT}   |   ${pctAll}%   |   Grade: ${og}`;
-    doc.text(summary, 50, doc.y, { width: 495, align: 'center', lineBreak: false });
+    doc.text(`Total: ${sumO}/${sumT}   |   ${pctAll}%   |   Grade: ${og}`, 48, doc.y, {
+      width: 499,
+      align: 'center',
+      lineBreak: false,
+    });
 
     if (remarks) {
-      doc.moveDown(0.7);
-      doc.fontSize(10).fillColor('#334155').text(`Remarks: ${remarks}`, { width: 495 });
+      doc.moveDown(0.65);
+      doc.fontSize(10).fillColor('#334155').text(`Remarks: ${remarks}`, { width: 499 });
     }
   }
 
-  doc.moveDown(1.4);
-  const sigY = doc.y;
-  const drawSig = (dataUrl, x, label) => {
+  // Signatures — embed base64 images via Buffer
+  doc.moveDown(1.5);
+  const sigY = Math.min(doc.y, 700);
+  const embedSig = (dataUrl, x, label) => {
+    let drew = false;
     try {
-      if (dataUrl && String(dataUrl).startsWith('data:image')) {
-        doc.image(dataUrl, x + 20, sigY, { width: 100, height: 36, fit: [100, 36] });
-        doc.fontSize(9).fillColor('#64748b').text(label, x, sigY + 40, { width: 140, align: 'center' });
-        return;
+      const raw = String(dataUrl || '');
+      const m = /^data:image\/\w+;base64,(.+)$/i.exec(raw);
+      if (m) {
+        const buf = Buffer.from(m[1], 'base64');
+        if (buf.length > 50) {
+          doc.image(buf, x + 15, sigY, { fit: [110, 40] });
+          drew = true;
+        }
       }
     } catch (_) {}
-    doc.strokeColor('#94a3b8').moveTo(x + 10, sigY + 28).lineTo(x + 130, sigY + 28).stroke();
-    doc.fontSize(9).fillColor('#64748b').text(label, x, sigY + 32, { width: 140, align: 'center' });
+    if (!drew) {
+      doc.strokeColor('#94a3b8').moveTo(x + 10, sigY + 32).lineTo(x + 130, sigY + 32).stroke();
+    }
+    doc.fontSize(9).fillColor('#475569').text(label, x, sigY + 44, { width: 140, align: 'center' });
   };
-  drawSig(teacherSig, 50, 'Class Teacher');
-  drawSig(principalSig, 365, 'Principal');
-  doc.y = sigY + 58;
+  embedSig(teacherSig, 48, 'Class Teacher');
+  embedSig(principalSig, 405, 'Principal');
+  doc.y = sigY + 62;
 
-  drawFooter(doc, '');
+  doc.fontSize(8).fillColor('#94a3b8').text('Generated by Synapse EduCore', 48, 780, {
+    width: 499,
+    align: 'center',
+  });
+
   doc.end();
   return pending;
 }

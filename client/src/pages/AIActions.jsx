@@ -510,6 +510,13 @@ export default function AIActions() {
     let media = null
     if (['date_sheet', 'result_card', 'report_message'].includes(action.type)) {
       try {
+        let principalSig = meta.principalSig || ''
+        let teacherSig = meta.teacherSig || ''
+        try {
+          const s = JSON.parse(localStorage.getItem('vends_signatures') || '{}')
+          if (!principalSig) principalSig = s.principal || ''
+          if (!teacherSig) teacherSig = s.teacher || ''
+        } catch (_) {}
         const { data: pdf } = await axios.post(
           `${API_BASE_URL}/ai/actions/build-pdf`,
           {
@@ -522,6 +529,10 @@ export default function AIActions() {
               studentName: action.studentName || meta.studentName,
               className: action.grade || meta.className,
               sheetName: meta.sheetName || action.studentName,
+              fatherName: meta.fatherName || '',
+              remarks: meta.remarks || '',
+              principalSig,
+              teacherSig,
             },
           },
           { headers: h() }
@@ -1474,9 +1485,16 @@ export default function AIActions() {
                           style={{ color: '#0284c7' }}
                           onClick={async () => {
                             try {
+                              let principalSig = a.meta?.principalSig || ''
+                              let teacherSig = a.meta?.teacherSig || ''
+                              try {
+                                const s = JSON.parse(localStorage.getItem('vends_signatures') || '{}')
+                                if (!principalSig) principalSig = s.principal || ''
+                                if (!teacherSig) teacherSig = s.teacher || ''
+                              } catch (_) {}
                               const { data: pdf } = await axios.post(
                                 `${API_BASE_URL}/ai/actions/build-pdf`,
-                                { type: a.type, body: a.body, studentName: a.studentName, grade: a.grade, meta: { ...(a.meta || {}), studentName: a.studentName, className: a.grade, sheetName: a.meta?.sheetName || a.studentName } },
+                                { type: a.type, body: a.body, studentName: a.studentName, grade: a.grade, meta: { ...(a.meta || {}), studentName: a.studentName, className: a.grade, sheetName: a.meta?.sheetName || a.studentName, fatherName: a.meta?.fatherName || '', remarks: a.meta?.remarks || '', principalSig, teacherSig } },
                                 { headers: h() }
                               )
                               if (pdf?.dataUrl) {

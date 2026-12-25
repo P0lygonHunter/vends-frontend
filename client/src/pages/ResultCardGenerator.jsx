@@ -176,6 +176,7 @@ export default function ResultCardGenerator() {
       'Assalam o alaikum dear parents,',
       '',
       `Result card for ${meta.studentName || 'student'} (Roll ${meta.rollNo || '—'}).`,
+      meta.fatherName ? `Father: ${meta.fatherName}` : '',
       meta.className ? `Class: ${meta.className}` : '',
       meta.examTitle ? `Exam: ${meta.examTitle}` : '',
       meta.attendance ? `Attendance: ${meta.attendance}` : '',
@@ -260,6 +261,8 @@ const sendResultToParent = async () => {
   return (
     <div className="app-container" style={{ display: 'flex', minHeight: '100vh', background: 'var(--app-bg)', color: 'var(--app-text)' }}>
       <style>{`
+        .rc-school-name { color: #0f172a !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+        html[data-scheme="dark"] .printable-card-area .rc-school-name { color: #0f172a !important; }
         .rc-watermark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:0; overflow:hidden; opacity:1; }
         .rc-watermark span { font-size:48px; font-weight:800; color:rgba(15,23,42,0.09); transform:rotate(-28deg); white-space:nowrap; text-transform:uppercase; letter-spacing:0.06em; }
         .rc-watermark img { max-width:45%; max-height:45%; opacity:0.1; transform:rotate(-18deg); object-fit:contain; }
@@ -401,7 +404,7 @@ const sendResultToParent = async () => {
                 <>
                   <div style={{ textAlign: 'center', borderBottom: '2px solid #0f172a', paddingBottom: '12px', marginBottom: '16px' }}>
                     {logoUrl && <img src={logoUrl} alt="Logo" style={{ maxHeight: '65px', marginBottom: '8px' }} />}
-                    <h2 style={{ fontSize: '22px', color: '#1e3a8a', textTransform: 'uppercase', margin: 0, fontWeight: '800' }}>{meta.schoolName}</h2>
+                    <h2 className="rc-school-name" style={{ fontSize: '22px', color: '#0f172a', textTransform: 'uppercase', margin: 0, fontWeight: 800, letterSpacing: '0.5px' }}>{meta.schoolName || 'School'}</h2>
                     <p style={{ margin: '4px 0 0 0', fontWeight: '600', color: '#0284c7' }}>{meta.examTitle}</p>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px', fontSize: '13px' }}>
@@ -541,7 +544,7 @@ const sendResultToParent = async () => {
                 <>
                   <div style={{ textAlign: 'center', marginBottom: 20 }}>
                     {logoUrl && <img src={logoUrl} alt="Logo" style={{ maxHeight: 60, marginBottom: 10 }} />}
-                    <h2 style={{ fontSize: 18, color: '#0f172a', margin: 0, fontWeight: 700, letterSpacing: 0.5 }}>{meta.schoolName}</h2>
+                    <h2 className="rc-school-name" style={{ fontSize: 20, color: '#0f172a', margin: 0, fontWeight: 800, letterSpacing: 0.5 }}>{meta.schoolName || 'School'}</h2>
                     <div style={{ width: 60, height: 3, background: '#0ea5e9', margin: '8px auto' }} />
                     <p style={{ margin: 0, fontSize: 13, color: '#64748b', fontWeight: 500 }}>{meta.examTitle}</p>
                   </div>

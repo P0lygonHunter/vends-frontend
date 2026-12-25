@@ -1089,6 +1089,9 @@ exports.buildActionPdf = async (req, res) => {
         ? `Assalam o alaikum,\nDate sheet PDF is attached (${meta.sheetName || 'Exam'}).\n— School Admin`
         : `السلام علیکم والدینِ گرامی\n\nتاریخ نامہ (Date Sheet) PDF منسلک ہے۔\nامتحان: ${meta.sheetName || 'Exam'}\n\n— اسکول ایڈمن`;
     } else if (type === 'result_card') {
+      // Fallback parse father/remarks from message body when meta incomplete
+      const fatherFromBody = (body.match(/Father:\s*(.+)/i) || [])[1] || '';
+      const remarksFromBody = (body.match(/Remarks:\s*(.+)/i) || [])[1] || '';
       buffer = await pdfService.buildResultCardPdf({
         schoolName,
         studentName: meta.studentName || req.body.studentName || '',
@@ -1097,8 +1100,8 @@ exports.buildActionPdf = async (req, res) => {
         examName: meta.examName || meta.examTitle || 'Result Card',
         subjects: meta.subjects || [],
         body,
-        fatherName: meta.fatherName || '',
-        remarks: meta.remarks || '',
+        fatherName: meta.fatherName || fatherFromBody.trim() || '',
+        remarks: meta.remarks || remarksFromBody.trim() || '',
         principalSig: meta.principalSig || '',
         teacherSig: meta.teacherSig || '',
       });
