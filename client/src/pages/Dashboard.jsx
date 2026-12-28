@@ -197,7 +197,7 @@ export default function Dashboard() {
                 </div>
                 <span className="text-xs font-bold px-3 py-1 rounded-full"
                   style={{ background: 'rgba(255,255,255,0.25)' }}>
-                  {aiMeta.locked ? 'Standard+' : 'AI'}
+                  {aiMeta.locked && !canInsights ? 'Plan' : 'AI'}
                 </span>
               </div>
               {aiMeta.quota && (
@@ -214,9 +214,14 @@ export default function Dashboard() {
             {aiMeta.locked && (
               <div className="mb-4 px-4 py-3 rounded-xl text-sm border"
                 style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0c4a6e' }}>
-                {aiMeta.error || (canInsights ? 'Could not load insights. Try Refresh.' : 'This feature is not enabled on your plan. Ask the platform admin (Plan Access) or upgrade.')}
+                {aiMeta.error || (canInsights
+                  ? 'Could not load insights. Click Retry or Refresh insights.'
+                  : 'AI Insights is off for this plan. CEO → Plan Access mein AI Insights enable karein, Save, phir Retry.')}
+                <button type="button" className="ml-2 font-bold underline" onClick={() => fetchInsights(true)}>
+                  Retry
+                </button>
                 <button type="button" className="ml-2 font-bold underline" onClick={() => navigate('/subscription')}>
-                  View plans
+                  Subscription
                 </button>
               </div>
             )}

@@ -126,7 +126,7 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
     return doc;
   }
   // One-time open exams / date sheet / result / test gen / AI for Starter
-  const REV = 3;
+  const REV = 4;
   if (Number(doc.featuresRevision || 0) < REV) {
     const openStarter = ['exams', 'test_generator', 'date_sheet', 'result_card', 'ai_actions', 'ai_ask', 'ai_insights'];
     const feats = { ...(doc.features && typeof doc.features === 'object' ? Object.fromEntries(
@@ -138,6 +138,7 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
     }
     doc.features = feats;
     doc.featuresRevision = REV;
+    doc.markModified('features');
     await doc.save();
   }
   return doc;

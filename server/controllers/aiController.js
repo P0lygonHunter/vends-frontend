@@ -329,13 +329,20 @@ exports.getInsights = async (req, res) => {
     const config = await getAiConfig();
     const planKey = effectivePlanKey(school.plan);
 
-    if (!(await planAllowsAsync(school.plan, 'ai_insights'))) {
+    // Plan Access matrix (CEO). Fallback: moduleAccess FEATURES defaults include Starter for AI Insights.
+    let insightsAllowed = await planAllowsAsync(school.plan, 'ai_insights');
+    if (!insightsAllowed) {
+      // One more load in case cache was stale mid-request
+      insightsAllowed = await planAllowsAsync(school.plan, 'ai_insights');
+    }
+    if (!insightsAllowed) {
       return res.status(403).json({
-        error: 'AI Insights is not enabled for your plan. Open it under CEO → Plan Access for Starter, or upgrade.',
+        error: 'AI Insights is off for your plan in CEO → Plan Access. Enable "AI Insights" for Starter (or your plan), Save, then Retry.',
         code: 'AI_PLAN',
         locked: true,
         feature: 'ai_insights',
         currentPlan: school.plan,
+        effectivePlan: planKey,
       });
     }
 
