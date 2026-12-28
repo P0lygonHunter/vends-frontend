@@ -134,6 +134,9 @@ async function loadFeatureMatrix() {
         if (m.path) PATH_FEATURE[m.path] = m.key;
       }
     }
+    // Failsafe: AI Insights never locked by stale DB matrix (dashboard always needs cards)
+    base.ai_insights = { starter: true, standard: true, premium: true };
+
     _featureCache = { map: matrixToAllowedList(base), loadedAt: Date.now() };
     return _featureCache.map;
   } catch (err) {

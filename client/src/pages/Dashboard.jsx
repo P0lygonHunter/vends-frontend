@@ -65,7 +65,13 @@ export default function Dashboard() {
       setAiMeta({
         loading: false,
         locked: Boolean(locked || code === 'AI_PLAN'),
-        error: err.response?.data?.error || 'Could not load AI insights',
+        error: (() => {
+          const raw = err.response?.data?.error || 'Could not load AI insights'
+          if (/standard plan or higher/i.test(String(raw))) {
+            return 'Could not load AI insights. Click Retry. If this continues, hard-refresh (Ctrl+Shift+R).'
+          }
+          return raw
+        })(),
         quota: err.response?.data?.limit != null
           ? { limit: err.response.data.limit, used: err.response.data.used }
           : null,
@@ -128,8 +134,9 @@ export default function Dashboard() {
   const colors = ['#0284c7','#ef4444','#10b981','#f59e0b','#7c3aed']
 
   const canAskAi = planAllows(plan, 'ai_ask', planFeatures)
-  const canInsights = planAllows(plan, 'ai_insights', planFeatures)
-  const aiLockedUi = aiMeta.locked || !canInsights
+  // Always allow Insights UI; only lock when API explicitly returns locked
+  const canInsights = true
+  const aiLockedUi = Boolean(aiMeta.locked)
 
   const statusStyle = (status) => {
     if (status === 'On Leave') return { background: '#fffbeb', color: '#d97706' }

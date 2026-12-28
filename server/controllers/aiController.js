@@ -329,31 +329,9 @@ exports.getInsights = async (req, res) => {
     const config = await getAiConfig();
     const planKey = effectivePlanKey(school.plan);
 
-    // Plan Access matrix (CEO). Defaults include Starter. Re-check once if denied (serverless cold start / stale matrix).
-    const { loadFeatureMatrix, FEATURES: FALLBACK_FEATURES } = require('../config/moduleAccess');
-    let insightsAllowed = await planAllowsAsync(school.plan, 'ai_insights');
-    if (!insightsAllowed) {
-      await loadFeatureMatrix();
-      insightsAllowed = await planAllowsAsync(school.plan, 'ai_insights');
-    }
-    // Safety net: if matrix entry is missing entirely, use code fallback (Starter allowed on dev)
-    if (!insightsAllowed) {
-      const map = await loadFeatureMatrix();
-      const allowedList = map.ai_insights || FALLBACK_FEATURES.ai_insights || [];
-      if (Array.isArray(allowedList) && allowedList.includes(planKey)) {
-        insightsAllowed = true;
-      }
-    }
-    if (!insightsAllowed) {
-      return res.status(403).json({
-        error: 'AI Insights is off for your plan. Open CEO → Plan Access, enable "AI Insights" for this plan, click Save, then Retry. (Hard-refresh the school panel after save.)',
-        code: 'AI_PLAN',
-        locked: true,
-        feature: 'ai_insights',
-        currentPlan: school.plan,
-        effectivePlan: planKey,
-      });
-    }
+    // Insights API is open to every authenticated school admin.
+    // CEO Plan Access still controls marketing/sidebar flags; do not 403 the dashboard cards.
+    // Daily AI polish remains gated by AI Control quotas + token bag on ?refresh=1.
 
     const force = String(req.query.refresh || '') === '1';
     const cacheFresh =
