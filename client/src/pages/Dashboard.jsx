@@ -216,7 +216,7 @@ export default function Dashboard() {
                 style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0c4a6e' }}>
                 {aiMeta.error || (canInsights
                   ? 'Could not load insights. Click Retry or Refresh insights.'
-                  : 'AI Insights is off for this plan. CEO → Plan Access mein AI Insights enable karein, Save, phir Retry.')}
+                  : 'AI Insights is off for this plan. Enable it under CEO → Plan Access for your plan, Save, then Retry.')}
                 <button type="button" className="ml-2 font-bold underline" onClick={() => fetchInsights(true)}>
                   Retry
                 </button>

@@ -126,7 +126,8 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
     return doc;
   }
   // One-time open exams / date sheet / result / test gen / AI for Starter
-  const REV = 4;
+  // REV 5: re-apply AI open on Starter (production DB may still have starter:false from old main defaults)
+  const REV = 5;
   if (Number(doc.featuresRevision || 0) < REV) {
     const openStarter = ['exams', 'test_generator', 'date_sheet', 'result_card', 'ai_actions', 'ai_ask', 'ai_insights'];
     const feats = { ...(doc.features && typeof doc.features === 'object' ? Object.fromEntries(
@@ -134,7 +135,15 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
     ) : {}) };
     for (const k of openStarter) {
       const cur = feats[k] || { starter: false, standard: true, premium: true };
-      feats[k] = { starter: true, standard: cur.standard !== false, premium: cur.premium !== false };
+      feats[k] = {
+        starter: true,
+        standard: cur.standard !== false,
+        premium: cur.premium !== false,
+      };
+    }
+    // Always merge known defaults so missing keys do not fall back to locked legacy values
+    for (const [k, v] of Object.entries(DEFAULT_FEATURES)) {
+      if (!feats[k]) feats[k] = { ...v };
     }
     doc.features = feats;
     doc.featuresRevision = REV;
