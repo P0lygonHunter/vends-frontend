@@ -55,14 +55,16 @@ async function ensureQuota(school, planKey, type, { consume }, config) {
   }
 
   if (limit <= 0) {
+    // Ask AI is gated by token bag only (no separate daily question count).
+    if (type !== 'search' && type !== 'insights') {
+      return { ok: true, limit: null, used, quotas, unlimited: true };
+    }
     return {
       ok: false,
       code: 'AI_PLAN',
       error: type === 'search'
         ? 'Web search is not included on your plan.'
-        : type === 'insights'
-          ? 'AI Insights is not included on your plan.'
-          : 'Ask AI is not included on your plan.',
+        : 'AI Insights is not included on your plan.',
       limit: 0,
       used,
     };
@@ -439,14 +441,8 @@ exports.askAi = async (req, res) => {
     }
 
     const planKey = effectivePlanKey(school.plan);
+    // Ask AI availability = Plan Access (ai_ask) + token bag; no separate daily question cap.
     const quotas = quotasForPlan(config, planKey, school);
-    if ((quotas.dailyAskQuota || quotas.dailyAiQuota) <= 0) {
-      return res.status(403).json({
-        error: 'Ask AI is not available on your plan.',
-        code: 'AI_PLAN',
-        locked: true,
-      });
-    }
 
     const question = String(req.body.question || '').trim().slice(0, 2500);
     if (!question) return res.status(400).json({ error: 'Question is required.' });
@@ -531,7 +527,11 @@ exports.askAi = async (req, res) => {
     const est = estimateFromText(system, user, 500);
     const bagAsk = await ensureTokenBag(school, config, { estimate: est, consume: true });
     if (!bagAsk.ok) {
-      return res.status(429).json({ error: bagAsk.error, code: bagAsk.code, quota: publicQuota(school, config, planKey) });
+      return res.status(429).json({
+        error: bagAsk.error || 'AI credits (token bag) are used up for today. Upgrade your plan or wait until the daily bag resets.',
+        code: bagAsk.code || 'TOKEN_BAG',
+        quota: publicQuota(school, config, planKey),
+      });
     }
 
     const result = await chatCompletion({

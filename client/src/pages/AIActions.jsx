@@ -1382,7 +1382,7 @@ export default function AIActions() {
             </button>
           </div>
           <p className="text-xs mt-2 text-slate-500">
-            Creates one pending draft per selected teacher → Approve &amp; send → each teacher&apos;s SE chat. Counts show created / failed.
+            Each selected teacher gets a draft message. Review in Pending, then approve to deliver it in their SE chat.
           </p>
         </div>
 

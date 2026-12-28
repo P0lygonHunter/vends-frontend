@@ -398,16 +398,6 @@ exports.generateActions = async (req, res) => {
       });
     }
 
-    const monthCheck = await planUsage.checkLimit(school, 'ai_actions', { amount: 1 });
-    if (!monthCheck.ok) {
-      return res.status(429).json({
-        error: monthCheck.error,
-        code: monthCheck.code || 'PLAN_LIMIT',
-        used: monthCheck.used,
-        limit: monthCheck.limit,
-      });
-    }
-
     const today = utcDateKey();
     resetActionCounters(school, today);
     const aiCfg = await getAiConfig();
@@ -459,10 +449,6 @@ exports.generateActions = async (req, res) => {
     }
 
     const docs = await AiActionDraft.insertMany(candidates.map((d) => ({ ...d, schoolId, status: 'pending' })));
-    if (docs.length) {
-      await planUsage.consumeLimit(school, 'ai_actions', { amount: docs.length });
-    }
-
     let autoSent = 0;
     if (school.aiActionSettings?.autoApproveTemplates && !useAi) {
       for (const doc of docs) {

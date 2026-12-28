@@ -2969,7 +2969,6 @@ Promo label</label>
                               <tbody>
                                 {[
                                   { key: 'test_generator_month', label: 'Test generator / month' },
-                                  { key: 'ai_actions_month', label: 'AI Action drafts / month' },
                                   { key: 'result_card_term', label: 'Result cards / term (academic year)' },
                                   { key: 'date_sheet_month', label: 'Date sheets queued / month' },
                                 ].map((row, i) => (
@@ -3137,7 +3136,6 @@ Promo label</label>
                               <tr style={{ color: '#64748b' }}>
                                 <th className="text-left py-2">Plan</th>
                                 <th className="text-left py-2">Insights / day</th>
-                                <th className="text-left py-2">Ask AI / day</th>
                                 <th className="text-left py-2">Search / day</th>
                                 <th className="text-left py-2">Token bag / day</th>
                                 <th className="text-left py-2">AI Actions generates / day</th>
@@ -3147,7 +3145,7 @@ Promo label</label>
                               {['free_trial', 'starter', 'standard', 'premium'].map((plan) => (
                                 <tr key={plan} style={{ borderTop: '1px solid #e2e8f0' }}>
                                   <td className="py-2 font-semibold capitalize">{plan.replace('_', ' ')}</td>
-                                  {['dailyInsightsQuota', 'dailyAskQuota', 'dailySearchQuota', 'dailyTokenBag', 'dailyActionGenerates'].map((field) => (
+                                  {['dailyInsightsQuota', 'dailySearchQuota', 'dailyTokenBag', 'dailyActionGenerates'].map((field) => (
                                     <td key={field} className="py-2">
                                       <input type="number" min="0"
                                         value={
@@ -3641,7 +3639,6 @@ Promo label</label>
             {aiQuotaMsg && <p className="text-xs mb-2" style={{ color: '#0369a1' }}>{aiQuotaMsg}</p>}
             {[
               ['dailyInsightsQuota', 'Insights / day'],
-              ['dailyAskQuota', 'Ask AI / day'],
               ['dailySearchQuota', 'Web search / day'],
             ].map(([f, lab]) => (
               <div key={f} className="mb-3">

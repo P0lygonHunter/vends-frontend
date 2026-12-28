@@ -601,7 +601,7 @@ export default function Subscription() {
       {/* Payment modal */}
       {paymentPlan && (
         <div className="fixed inset-0 flex items-center justify-center z-[100] p-4" style={{ background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(6px)' }} onMouseDown={(e) => { if (e.target === e.currentTarget) { setPaymentPlan(null); setBillingCycle('monthly') } }}>
-          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
+          <div className="rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl" style={{ background: 'var(--app-card, #fff)', color: 'var(--app-text, #0f172a)' }}>
             <div className="flex items-start justify-between gap-4 p-6" style={{ background: 'linear-gradient(135deg, #0c4a6e, #0369a1)', color: '#fff' }}>
               <div>
                 <div className="flex items-center gap-2 text-xs font-bold uppercase" style={{ color: '#bae6fd' }}><CreditCard size={15} /> Upgrade payment</div>
@@ -620,24 +620,24 @@ export default function Subscription() {
             </div>
 
             <div className="p-6">
-              <div className="flex gap-2 mb-5 p-1 rounded-xl" style={{ background: '#f1f5f9' }}>
+              <div className="flex gap-2 mb-5 p-1 rounded-xl" style={{ background: 'var(--app-card-2, #f1f5f9)' }}>
                 <button type="button" onClick={() => setBillingCycle('monthly')}
                   className="flex-1 py-2.5 rounded-lg text-sm font-bold transition"
-                  style={{ background: billingCycle === 'monthly' ? '#fff' : 'transparent', color: billingCycle === 'monthly' ? '#0f172a' : '#64748b', boxShadow: billingCycle === 'monthly' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>
+                  style={{ background: billingCycle === 'monthly' ? 'var(--app-card, #fff)' : 'transparent', color: 'var(--app-text, #0f172a)', boxShadow: billingCycle === 'monthly' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>
                   Monthly
                 </button>
                 <button type="button" onClick={() => setBillingCycle('annual')}
                   className="flex-1 py-2.5 rounded-lg text-sm font-bold transition"
-                  style={{ background: billingCycle === 'annual' ? '#fff' : 'transparent', color: billingCycle === 'annual' ? '#0f172a' : '#64748b', boxShadow: billingCycle === 'annual' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>
+                  style={{ background: billingCycle === 'annual' ? 'var(--app-card, #fff)' : 'transparent', color: 'var(--app-text, #0f172a)', boxShadow: billingCycle === 'annual' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>
                   Annual{freeMonthsAnnual > 0 ? ` · ${freeMonthsAnnual} mo free` : ''}
                 </button>
               </div>
-              <div className="mb-4 p-3 rounded-xl text-sm font-semibold" style={{ background: '#ecfdf5', color: '#065f46' }}>
+              <div className="mb-4 p-3 rounded-xl text-sm font-semibold" style={{ background: 'rgba(5, 150, 105, 0.15)', color: 'var(--app-text, #0f172a)' }}>
                 Amount due: {formatPrice(displayAmountForCycle(paymentPlan.key, billingCycle))}
                 {billingCycle === 'annual' ? ' / year (365 days after CEO approval)' : ' / month (30 days after CEO approval)'}
               </div>
 
-              <div className="p-4 rounded-xl mb-5 text-sm" style={{ background: '#e0f2fe', color: '#075985' }}>
+              <div className="p-4 rounded-xl mb-5 text-sm" style={{ background: 'rgba(2, 132, 199, 0.12)', color: 'var(--app-text, #0f172a)' }}>
                 1. Choose a payment method, copy the number, and pay the amount.<br />
                 2. Enter the <strong>transaction / reference ID</strong> (required).<br />
                 3. Upload a <strong>payment screenshot</strong> (required — JPEG/PNG/WebP).<br />
@@ -650,15 +650,19 @@ export default function Subscription() {
               ) : (
                 <div className="flex flex-col gap-3 mb-5">
                   {methods.map((m) => (
-                    <label key={m._id} className="flex items-start gap-3 p-4 rounded-xl border cursor-pointer" style={{ borderColor: selectedMethodId === m._id ? '#0284c7' : '#e2e8f0', background: selectedMethodId === m._id ? '#e0f2fe' : '#fff' }}>
+                    <label key={m._id} className="flex items-start gap-3 p-4 rounded-xl border cursor-pointer" style={{
+                        borderColor: selectedMethodId === m._id ? '#0284c7' : 'var(--app-border, #e2e8f0)',
+                        background: selectedMethodId === m._id ? 'rgba(2, 132, 199, 0.15)' : 'var(--app-card-2, #f8fafc)',
+                        color: 'var(--app-text, #0f172a)',
+                      }}>
                       <input type="radio" name="method" checked={selectedMethodId === m._id} onChange={() => setSelectedMethodId(m._id)} className="mt-1" />
                       <div className="flex-1">
-                        <div className="font-bold text-sm">{m.label}</div>
-                        <div className="text-sm mt-1" style={{ color: '#475569' }}>{m.accountDetail}</div>
-                        {m.accountTitle && <div className="text-xs mt-1" style={{ color: '#94a3b8' }}>{m.accountTitle}</div>}
-                        {m.instructions && <div className="text-xs mt-2" style={{ color: '#64748b' }}>{m.instructions}</div>}
+                        <div className="font-bold text-sm" style={{ color: 'var(--app-text, #0f172a)' }}>{m.label}</div>
+                        <div className="text-sm mt-1" style={{ color: 'var(--app-muted, #64748b)' }}>{m.accountDetail}</div>
+                        {m.accountTitle && <div className="text-xs mt-1" style={{ color: 'var(--app-muted, #94a3b8)' }}>{m.accountTitle}</div>}
+                        {m.instructions && <div className="text-xs mt-2" style={{ color: 'var(--app-muted, #64748b)' }}>{m.instructions}</div>}
                       </div>
-                      <button type="button" onClick={(e) => { e.preventDefault(); copyDetail(m.accountDetail, m._id) }} className="px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1" style={{ background: '#f1f5f9', color: '#475569' }}>
+                      <button type="button" onClick={(e) => { e.preventDefault(); copyDetail(m.accountDetail, m._id) }} className="px-2 py-1 rounded-lg text-xs font-bold flex items-center gap-1" style={{ background: 'var(--app-card-2, #f1f5f9)', color: 'var(--app-text, #0f172a)' }}>
                         <Clipboard size={14} /> {copied === m._id ? 'Copied' : 'Copy'}
                       </button>
                     </label>
@@ -667,12 +671,12 @@ export default function Subscription() {
               )}
 
               <div className="mb-4">
-                <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Transaction / Reference ID <span style={{ color: '#dc2626' }}>*</span></label>
-                <input value={transactionId} onChange={(e) => setTransactionId(e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none" style={{ borderColor: '#e2e8f0' }} placeholder="e.g. JC123456789" required />
+                <label className="text-xs font-semibold mb-1 block" style={{ color: 'var(--app-muted, #64748b)' }}>Transaction / Reference ID <span style={{ color: '#dc2626' }}>*</span></label>
+                <input value={transactionId} onChange={(e) => setTransactionId(e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none" style={{ borderColor: 'var(--app-border, #e2e8f0)', background: 'var(--app-input, transparent)', color: 'var(--app-text, #0f172a)' }} placeholder="e.g. JC123456789" required />
                 <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>From JazzCash / EasyPaisa / bank SMS or app history.</p>
               </div>
               <div className="mb-4">
-                <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Payment screenshot <span style={{ color: '#dc2626' }}>*</span></label>
+                <label className="text-xs font-semibold mb-1 block" style={{ color: 'var(--app-muted, #64748b)' }}>Payment screenshot <span style={{ color: '#dc2626' }}>*</span></label>
                 <input type="file" accept="image/jpeg,image/png,image/webp" onChange={onPickProof} className="w-full text-sm" />
                 <p className="text-[11px] mt-1" style={{ color: '#94a3b8' }}>Compulsory. Clear photo of the success screen or receipt (max ~900KB).</p>
                 {proofImage && (
@@ -683,8 +687,8 @@ export default function Subscription() {
                 )}
               </div>
               <div className="mb-4">
-                <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>Notes (optional)</label>
-                <input value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none" style={{ borderColor: '#e2e8f0' }} placeholder="Any extra detail" />
+                <label className="text-xs font-semibold mb-1 block" style={{ color: 'var(--app-muted, #64748b)' }}>Notes (optional)</label>
+                <input value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full px-4 py-3 rounded-xl border-2 text-sm outline-none" style={{ borderColor: 'var(--app-border, #e2e8f0)', background: 'var(--app-input, transparent)', color: 'var(--app-text, #0f172a)' }} placeholder="Any extra detail" />
               </div>
 
               {submitMsg && (
@@ -692,7 +696,7 @@ export default function Subscription() {
               )}
 
               <div className="flex gap-3">
-                <button onClick={() => { setPaymentPlan(null); setBillingCycle('monthly') }} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid #e2e8f0', color: '#475569' }}>Cancel</button>
+                <button onClick={() => { setPaymentPlan(null); setBillingCycle('monthly') }} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid var(--app-border, #e2e8f0)', color: 'var(--app-text, #0f172a)', background: 'var(--app-card-2, transparent)' }}>Cancel</button>
                 <button onClick={submitPayment} disabled={submitting || !methods.length} className="flex-1 py-3 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7', opacity: submitting ? 0.7 : 1 }}>
                   {submitting ? 'Submitting...' : 'Submit payment request'}
                 </button>
