@@ -1040,12 +1040,20 @@ exports.getPlatformSettings = async (req, res) => {
     for (const [k, v] of Object.entries(PlatformSettings.DEFAULT_FEATURES)) {
       if (!features[k]) features[k] = { ...v };
     }
+    const { DEFAULT_LIMITS } = require('../config/planLimits');
+    const planLimits = {
+      starter: { ...(DEFAULT_LIMITS.starter), ...(doc.planLimits?.starter || {}) },
+      standard: { ...(DEFAULT_LIMITS.standard), ...(doc.planLimits?.standard || {}) },
+      premium: { ...(DEFAULT_LIMITS.premium), ...(doc.planLimits?.premium || {}) },
+    };
     res.json({
       graceDays: Number(doc.graceDays) || 3,
       purgeDays: Number(doc.purgeDays) || 4,
       features,
       customModules: doc.customModules || [],
       defaults: PlatformSettings.DEFAULT_FEATURES,
+      planLimits,
+      defaultLimits: DEFAULT_LIMITS,
     });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to load platform settings' });
@@ -1100,11 +1108,37 @@ exports.updatePlatformSettings = async (req, res) => {
         }));
     }
 
+    if (body.planLimits && typeof body.planLimits === 'object') {
+      const { DEFAULT_LIMITS } = require('../config/planLimits');
+      const nextLimits = {
+        starter: { ...(DEFAULT_LIMITS.starter) },
+        standard: { ...(DEFAULT_LIMITS.standard) },
+        premium: { ...(DEFAULT_LIMITS.premium) },
+      };
+      for (const pk of ['starter', 'standard', 'premium']) {
+        const row = body.planLimits[pk];
+        if (!row || typeof row !== 'object') continue;
+        for (const [k, v] of Object.entries(row)) {
+          if (v === null || v === '' || v === 'unlimited') nextLimits[pk][k] = null;
+          else if (typeof v === 'boolean') nextLimits[pk][k] = v;
+          else if (v !== undefined && !Number.isNaN(Number(v))) nextLimits[pk][k] = Number(v);
+        }
+      }
+      doc.planLimits = nextLimits;
+      doc.markModified('planLimits');
+    }
+
     doc.markModified('features');
     doc.markModified('customModules');
     await doc.save();
+
     invalidateFeatureCache();
     await loadFeatureMatrix();
+    try {
+      const { invalidateLimitsCache, loadLimitsFromDb } = require('../config/planLimits');
+      invalidateLimitsCache();
+      await loadLimitsFromDb();
+    } catch (_) {}
     await loadGraceFromDb();
 
     const features = {};
@@ -1118,12 +1152,19 @@ exports.updatePlatformSettings = async (req, res) => {
       };
     }
 
+    const { DEFAULT_LIMITS } = require('../config/planLimits');
+    const planLimitsOut = {
+      starter: { ...(DEFAULT_LIMITS.starter), ...(doc.planLimits?.starter || {}) },
+      standard: { ...(DEFAULT_LIMITS.standard), ...(doc.planLimits?.standard || {}) },
+      premium: { ...(DEFAULT_LIMITS.premium), ...(doc.planLimits?.premium || {}) },
+    };
     res.json({
-      message: 'Platform settings saved — plan access & grace period live',
+      message: 'Platform settings saved — plan access, limits & grace live',
       graceDays: doc.graceDays,
       purgeDays: doc.purgeDays,
       features,
       customModules: doc.customModules || [],
+      planLimits: planLimitsOut,
     });
   } catch (err) {
     console.error('[updatePlatformSettings]', err);

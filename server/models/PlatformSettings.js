@@ -72,6 +72,34 @@ const PlatformSettingsSchema = new mongoose.Schema({
   /** Optional labels for custom modules added via CEO "Add Module" */
   featuresRevision: { type: Number, default: 0 },
 
+  /**
+   * Usage limits per plan — CEO editable.
+   * null / missing number = unlimited for that metric.
+   */
+  planLimits: {
+    type: Object,
+    default: () => ({
+      starter: {
+        test_generator_month: 10,
+        ai_actions_month: 25,
+        ai_ask_month: 30,
+        result_card_term: 150,
+      },
+      standard: {
+        test_generator_month: 50,
+        ai_actions_month: 150,
+        ai_ask_month: 150,
+        result_card_term: null,
+      },
+      premium: {
+        test_generator_month: 150,
+        ai_actions_month: 500,
+        ai_ask_month: 500,
+        result_card_term: null,
+      },
+    }),
+  },
+
   customModules: [{
     key: { type: String, required: true },
     label: { type: String, required: true },

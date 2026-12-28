@@ -1,13 +1,12 @@
 const PlanUsage = require('../models/PlanUsage');
-const { limitsForPlan, monthPeriodKey, termPeriodKey } = require('../config/planLimits');
+const {
+  limitsForPlanAsync,
+  monthPeriodKey,
+  termPeriodKey,
+} = require('../config/planLimits');
 
-/**
- * Check whether school can consume `amount` of `metric`.
- * Returns { ok, used, limit, remaining, period, error? }
- */
 async function checkLimit(school, metric, opts = {}) {
-  const plan = school?.plan || 'starter';
-  const limits = limitsForPlan(plan);
+  const limits = await limitsForPlanAsync(school?.plan || 'starter');
   const amount = Math.max(1, Number(opts.amount) || 1);
 
   let limitKey;
@@ -55,7 +54,6 @@ async function checkLimit(school, metric, opts = {}) {
   };
 }
 
-/** Atomically increment usage after a successful action */
 async function consumeLimit(school, metric, opts = {}) {
   const check = await checkLimit(school, metric, opts);
   if (!check.ok) return check;
@@ -79,7 +77,7 @@ async function consumeLimit(school, metric, opts = {}) {
 }
 
 async function getUsageSummary(school) {
-  const limits = limitsForPlan(school?.plan);
+  const limits = await limitsForPlanAsync(school?.plan);
   const month = monthPeriodKey();
   const term = termPeriodKey(school?.currentAcademicYearId);
   const metrics = [

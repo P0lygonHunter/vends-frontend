@@ -214,7 +214,7 @@ export default function Dashboard() {
             {aiMeta.locked && (
               <div className="mb-4 px-4 py-3 rounded-xl text-sm border"
                 style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0c4a6e' }}>
-                {aiMeta.error || 'AI Insights is on Standard and Premium plans.'}
+                {aiMeta.error || (canInsights ? 'Could not load insights. Try Refresh.' : 'This feature is not enabled on your plan. Ask the platform admin (Plan Access) or upgrade.')}
                 <button type="button" className="ml-2 font-bold underline" onClick={() => navigate('/subscription')}>
                   View plans
                 </button>

@@ -592,6 +592,7 @@ export default function CEODashboard() {
         purgeDays: res.data.purgeDays ?? 4,
         features: res.data.features || {},
         customModules: res.data.customModules || [],
+        planLimits: res.data.planLimits || res.data.defaultLimits || {},
       })
     } catch (err) {
       setPlanAccessMsg(err.response?.data?.error || 'Failed to load plan access')
@@ -608,15 +609,17 @@ export default function CEODashboard() {
         purgeDays: Number(planAccessForm.purgeDays),
         features: planAccessForm.features,
         customModules: planAccessForm.customModules,
+        planLimits: planAccessForm.planLimits || {},
       })
       setPlanAccessForm({
         graceDays: res.data.graceDays,
         purgeDays: res.data.purgeDays,
         features: res.data.features || {},
         customModules: res.data.customModules || [],
+        planLimits: res.data.planLimits || planAccessForm.planLimits || {},
       })
-      showToast(res.data.message || 'Plan access & grace saved')
-      setPlanAccessMsg('Saved — live on website now')
+      showToast(res.data.message || 'Plan access, limits & grace saved')
+      setPlanAccessMsg('Saved — live on website now (hard-refresh school admin if needed)')
     } catch (err) {
       setPlanAccessMsg(err.response?.data?.error || 'Save failed')
     } finally {
@@ -2948,6 +2951,65 @@ Promo label</label>
                               })()}
                             </tbody>
                           </table>
+                        </div>
+
+                        <div className="rounded-xl border p-4 mb-4" style={{ borderColor: 'var(--app-border)', background: 'var(--app-card)' }}>
+                          <h4 className="font-bold text-sm mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Usage limits by plan</h4>
+                          <p className="text-xs text-slate-500 mb-3">Empty or &quot;unlimited&quot; = no cap. Counts reset monthly (or per academic term for result cards). Enforced on the server — schools cannot bypass.</p>
+                          <div className="overflow-x-auto rounded-xl border" style={{ borderColor: 'var(--app-border)' }}>
+                            <table className="w-full text-sm">
+                              <thead>
+                                <tr style={{ background: 'var(--app-card-2)' }}>
+                                  <th className="text-left px-3 py-2 font-semibold">Metric</th>
+                                  <th className="text-center px-2 py-2">Starter</th>
+                                  <th className="text-center px-2 py-2">Standard</th>
+                                  <th className="text-center px-2 py-2">Premium</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {[
+                                  { key: 'test_generator_month', label: 'Test generator / month' },
+                                  { key: 'ai_actions_month', label: 'AI Action drafts / month' },
+                                  { key: 'ai_ask_month', label: 'Ask AI questions / month' },
+                                  { key: 'result_card_term', label: 'Result cards / term' },
+                                ].map((row, i) => (
+                                  <tr key={row.key} style={{ borderTop: '1px solid var(--app-border)', background: i % 2 ? 'var(--app-card-2)' : 'var(--app-card)' }}>
+                                    <td className="px-3 py-2 font-medium">{row.label}</td>
+                                    {['starter', 'standard', 'premium'].map((pk) => {
+                                      const val = planAccessForm.planLimits?.[pk]?.[row.key]
+                                      const display = val == null ? '' : String(val)
+                                      return (
+                                        <td key={pk} className="px-2 py-1.5 text-center">
+                                          <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            placeholder="unlimited"
+                                            className="w-24 px-2 py-1.5 rounded-lg border text-center text-sm"
+                                            style={{ borderColor: 'var(--app-border)', background: 'var(--app-input, #0f172a)', color: 'inherit' }}
+                                            value={display}
+                                            onChange={(e) => {
+                                              const raw = e.target.value.trim()
+                                              const nextVal = raw === '' || raw.toLowerCase() === 'unlimited' ? null : (Number.isNaN(Number(raw)) ? raw : Number(raw))
+                                              setPlanAccessForm((prev) => ({
+                                                ...prev,
+                                                planLimits: {
+                                                  ...(prev.planLimits || {}),
+                                                  [pk]: {
+                                                    ...((prev.planLimits || {})[pk] || {}),
+                                                    [row.key]: nextVal,
+                                                  },
+                                                },
+                                              }))
+                                            }}
+                                          />
+                                        </td>
+                                      )
+                                    })}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
 
                         <div className="rounded-xl border p-4 mb-4" style={{ borderColor: '#e2e8f0', background: 'var(--app-card-2)' }}>

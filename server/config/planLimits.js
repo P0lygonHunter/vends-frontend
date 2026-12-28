@@ -1,12 +1,6 @@
 /**
- * Usage limits by plan — enforced on the backend (cannot be bypassed from the client).
- * free_trial inherits premium limits.
- *
- * Metrics:
- *  - test_generator: tests created per calendar month
- *  - ai_actions: AI Action drafts created per calendar month
- *  - ai_ask: Ask AI questions per calendar month
- *  - result_card: result cards queued/sent per academic year (term)
+ * Usage limits by plan. Defaults here; CEO overrides via PlatformSettings.planLimits.
+ * free_trial inherits premium.
  */
 function normalizePlan(plan) {
   if (plan === 'free_trial' || plan === 'zk') return 'premium';
@@ -15,8 +9,7 @@ function normalizePlan(plan) {
   return 'starter';
 }
 
-/** null = unlimited */
-const LIMITS = {
+const DEFAULT_LIMITS = {
   starter: {
     students: 150,
     teachers: 15,
@@ -25,7 +18,7 @@ const LIMITS = {
     ai_ask_month: 30,
     result_card_term: 150,
     date_sheet: null,
-    auto_pdf: false, // manual tools yes; mass auto-PDF is Standard+
+    auto_pdf: false,
     chat_voice: false,
     chat_attachments: false,
     broadcast: true,
@@ -58,26 +51,90 @@ const LIMITS = {
   },
 };
 
-function limitsForPlan(plan) {
-  return LIMITS[normalizePlan(plan)] || LIMITS.starter;
+let _limitsCache = { map: null, loadedAt: 0 };
+const CACHE_MS = 5_000;
+
+function mergePlanRow(base, over) {
+  const out = { ...base };
+  if (!over || typeof over !== 'object') return out;
+  for (const [k, v] of Object.entries(over)) {
+    if (v === '' || v === undefined) continue;
+    if (v === null || v === 'null' || v === 'unlimited') {
+      out[k] = null;
+    } else if (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)))) {
+      out[k] = Number(v);
+    } else if (typeof v === 'boolean') {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+async function loadLimitsFromDb() {
+  try {
+    const PlatformSettings = require('../models/PlatformSettings');
+    const doc = await PlatformSettings.getOrCreate();
+    const raw = doc.planLimits && typeof doc.planLimits === 'object' ? doc.planLimits : {};
+    const map = {
+      starter: mergePlanRow(DEFAULT_LIMITS.starter, raw.starter),
+      standard: mergePlanRow(DEFAULT_LIMITS.standard, raw.standard),
+      premium: mergePlanRow(DEFAULT_LIMITS.premium, raw.premium),
+    };
+    _limitsCache = { map, loadedAt: Date.now() };
+    return map;
+  } catch (err) {
+    console.error('[planLimits] load', err.message);
+    _limitsCache = { map: DEFAULT_LIMITS, loadedAt: Date.now() };
+    return DEFAULT_LIMITS;
+  }
+}
+
+async function getLimitsMap() {
+  if (!_limitsCache.map || Date.now() - _limitsCache.loadedAt > CACHE_MS) {
+    await loadLimitsFromDb();
+  }
+  return _limitsCache.map || DEFAULT_LIMITS;
+}
+
+function getLimitsMapSync() {
+  return _limitsCache.map || DEFAULT_LIMITS;
+}
+
+function invalidateLimitsCache() {
+  _limitsCache = { map: null, loadedAt: 0 };
+}
+
+function limitsForPlan(plan, map = null) {
+  const m = map || getLimitsMapSync();
+  return m[normalizePlan(plan)] || m.starter;
+}
+
+async function limitsForPlanAsync(plan) {
+  const m = await getLimitsMap();
+  return limitsForPlan(plan, m);
 }
 
 function monthPeriodKey(d = new Date()) {
   const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
-  return `${y}-${m}`;
+  const mo = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return `${y}-${mo}`;
 }
 
 function termPeriodKey(academicYearId) {
   if (academicYearId) return `term:${String(academicYearId)}`;
-  const y = new Date().getUTCFullYear();
-  return `term:${y}`;
+  return `term:${new Date().getUTCFullYear()}`;
 }
 
 module.exports = {
-  LIMITS,
+  DEFAULT_LIMITS,
+  LIMITS: DEFAULT_LIMITS,
   normalizePlan,
   limitsForPlan,
+  limitsForPlanAsync,
+  getLimitsMap,
+  getLimitsMapSync,
+  invalidateLimitsCache,
+  loadLimitsFromDb,
   monthPeriodKey,
   termPeriodKey,
 };
