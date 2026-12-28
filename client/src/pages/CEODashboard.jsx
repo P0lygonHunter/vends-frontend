@@ -2970,7 +2970,6 @@ Promo label</label>
                                 {[
                                   { key: 'test_generator_month', label: 'Test generator / month' },
                                   { key: 'ai_actions_month', label: 'AI Action drafts / month' },
-                                  { key: 'ai_ask_month', label: 'Ask AI questions / month' },
                                   { key: 'result_card_term', label: 'Result cards / term (academic year)' },
                                   { key: 'date_sheet_month', label: 'Date sheets queued / month' },
                                 ].map((row, i) => (

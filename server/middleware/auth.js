@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const School = require('../models/School');
-const { planAllows, minPlanForFeature, effectivePlanKey } = require('../config/moduleAccess');
+const { planAllows, planAllowsAsync, minPlanForFeature, effectivePlanKey } = require('../config/moduleAccess');
 const { isPlatformModuleEnabled } = require('../services/platformModuleService');
 const { getLifecycle } = require('../config/subscriptionLifecycle');
 
@@ -93,7 +93,7 @@ exports.requireModuleAccess = (featureKey) => async (req, res, next) => {
       return res.status(404).json({ error: 'Not found.' });
     }
     const plan = req.schoolPlan || 'free_trial';
-    if (planAllows(plan, featureKey)) return next();
+    if (await planAllowsAsync(plan, featureKey)) return next();
     const need = minPlanForFeature(featureKey);
     return res.status(403).json({
       error: `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`,

@@ -41,7 +41,7 @@ const FEATURES = {
   // AI locked on Starter (CEO Plan Access can open later)
   ai_actions: ['starter', 'standard', 'premium'],
   ai_ask: ['starter', 'standard', 'premium'],
-  ai_insights: ['standard', 'premium'],
+  ai_insights: ['starter', 'standard', 'premium'],
   financial_full: ['premium'],
   payroll: ['premium'],
   advanced_reports: ['premium'],

@@ -329,7 +329,7 @@ exports.getInsights = async (req, res) => {
 
     if (!(await planAllowsAsync(school.plan, 'ai_insights'))) {
       return res.status(403).json({
-        error: 'AI Insights is not enabled for your plan. Ask the platform admin to open it under Plan Access, or upgrade.',
+        error: 'AI Insights is not enabled for your plan. Open it under CEO → Plan Access for Starter, or upgrade.',
         code: 'AI_PLAN',
         locked: true,
         feature: 'ai_insights',
@@ -356,28 +356,29 @@ exports.getInsights = async (req, res) => {
       } catch { /* regenerate */ }
     }
 
-    const q = await ensureQuota(school, planKey, 'insights', { consume: true }, config);
-    if (!q.ok) {
-      if (school.aiInsightsCache) {
-        try {
-          const cached = JSON.parse(school.aiInsightsCache);
-          return res.json({
-            ...cached,
-            cached: true,
-            quota: publicQuota(school, config, planKey),
-            limitReached: true,
-            killSwitch: Boolean(config.killSwitch),
-          });
-        } catch { /* fallthrough */ }
-      }
-      return res.status(429).json({ error: q.error, code: q.code, quota: publicQuota(school, config, planKey) });
-    }
-
+    // Rule-based cards always when Plan Access allows (do NOT require daily Insights quota).
+    // Daily quota + token bag only apply when admin hits Refresh for AI polish.
     const stats = await loadSchoolStats(schoolId);
     const draft = ruleBasedCards(stats, school);
     let polished = { cards: draft, source: 'rules', model: null };
-    // AI polish ONLY on explicit Refresh (?refresh=1). Opening dashboard must not burn token bag.
     if (force) {
+      const q = await ensureQuota(school, planKey, 'insights', { consume: true }, config);
+      if (!q.ok) {
+        // Still return rule-based cards; surface quota note
+        school.aiInsightsCache = JSON.stringify({ cards: draft, source: 'rules', model: null });
+        school.aiInsightsCachedAt = new Date();
+        await school.save();
+        return res.json({
+          cards: draft,
+          source: 'rules',
+          model: null,
+          quota: publicQuota(school, config, planKey),
+          limitReached: true,
+          quotaNote: q.error || 'Daily AI Insights quota is 0 or used up. Raise it under CEO → AI Control, or try tomorrow.',
+          killSwitch: Boolean(config.killSwitch),
+        });
+      }
+
       const polishEstimate = 900;
       const bag = await ensureTokenBag(school, config, { estimate: polishEstimate, consume: false });
       if (bag.ok) {
@@ -434,16 +435,6 @@ exports.askAi = async (req, res) => {
         error: 'Ask AI / Insights are locked on your plan. Upgrade or ask CEO to open access.',
         code: 'AI_PLAN_LOCKED',
         locked: true,
-      });
-    }
-
-    const monthAsk = await planUsage.checkLimit(school, 'ai_ask', { amount: 1 });
-    if (!monthAsk.ok) {
-      return res.status(429).json({
-        error: monthAsk.error,
-        code: monthAsk.code || 'PLAN_LIMIT',
-        used: monthAsk.used,
-        limit: monthAsk.limit,
       });
     }
 
@@ -552,8 +543,6 @@ exports.askAi = async (req, res) => {
 
     const answer = result?.text || 'No response from AI.';
     const suggestedActions = detectAskActions(question, stats);
-        await planUsage.consumeLimit(school, 'ai_ask', { amount: 1 });
-
     res.json({
       answer,
       model: result?.model || meta.modelId,

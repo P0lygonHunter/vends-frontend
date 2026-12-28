@@ -44,7 +44,7 @@ const DEFAULT_FEATURES = {
   // AI Actions + Ask AI open on Starter (usage limits apply)
   ai_actions: { starter: true, standard: true, premium: true },
   ai_ask: { starter: true, standard: true, premium: true },
-  ai_insights: { starter: false, standard: true, premium: true },
+  ai_insights: { starter: true, standard: true, premium: true },
 
   // Premium only
   financial_full: { starter: false, standard: false, premium: true },
@@ -126,9 +126,9 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
     return doc;
   }
   // One-time open exams / date sheet / result / test gen / AI for Starter
-  const REV = 2;
+  const REV = 3;
   if (Number(doc.featuresRevision || 0) < REV) {
-    const openStarter = ['exams', 'test_generator', 'date_sheet', 'result_card', 'ai_actions', 'ai_ask'];
+    const openStarter = ['exams', 'test_generator', 'date_sheet', 'result_card', 'ai_actions', 'ai_ask', 'ai_insights'];
     const feats = { ...(doc.features && typeof doc.features === 'object' ? Object.fromEntries(
       typeof doc.features.entries === 'function' ? doc.features.entries() : Object.entries(doc.features)
     ) : {}) };

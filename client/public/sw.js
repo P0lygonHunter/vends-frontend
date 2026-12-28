@@ -1,12 +1,15 @@
-/* Synapse EduCore PWA — network-first for app assets (avoid white-screen after deploys). */
-const CACHE = 'vends-shell-v3';
-const SHELL = ['/manifest.webmanifest', '/pwa-icon-192.png', '/pwa-icon-512.png', '/favicon-32.png'];
+/* Mirror of installable SW without FCM binding name */
+/* Synapse EduCore — PWA shell + installability (fetch required by Chrome) */
+const CACHE = 'synapse-shell-v4';
+const SHELL_URLS = ['/manifest.webmanifest', '/pwa-icon-192.png', '/pwa-icon-512.png', '/favicon-32.png', '/open'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(CACHE);
-      await Promise.all(SHELL.map((url) => cache.add(url).catch(() => null)));
+      try {
+        const cache = await caches.open(CACHE);
+        await Promise.all(SHELL_URLS.map((url) => cache.add(url).catch(() => null)));
+      } catch (_) {}
       await self.skipWaiting();
     })()
   );
@@ -23,27 +26,32 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  const url = new URL(request.url);
+  let url;
+  try { url = new URL(request.url); } catch (_) { return; }
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api')) return;
 
-  // HTML navigations: always network-first
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => caches.match('/manifest.webmanifest').then(() => fetch('/')))
+      fetch(request).catch(async () => {
+        const cached = await caches.match('/open');
+        return cached || caches.match('/') || Response.error();
+      })
     );
     return;
   }
 
-  // JS/CSS: network-first so new deploys are not stuck on old bundle (white screen)
-  if (/\.(js|css)$/.test(url.pathname) || url.pathname.startsWith('/assets/')) {
+  // JS/CSS/assets: network-first (prevents white screen after deploys from stale bundles)
+  if (/\.(js|css)$/i.test(url.pathname) || url.pathname.startsWith('/assets/')) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
-          }
+          try {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+            }
+          } catch (_) {}
           return res;
         })
         .catch(() => caches.match(request))
@@ -51,17 +59,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Icons / static: cache-first
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
-      return fetch(request).then((res) => {
-        if (res.ok && /\.(png|webmanifest|ico|svg)$/.test(url.pathname)) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
-        }
-        return res;
-      });
+      return fetch(request)
+        .then((res) => {
+          try {
+            if (res && res.ok && /\.(png|webmanifest|svg|woff2?|ico)$/i.test(url.pathname)) {
+              const copy = res.clone();
+              caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+            }
+          } catch (_) {}
+          return res;
+        })
+        .catch(() => cached);
     })
   );
 });
+

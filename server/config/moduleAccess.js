@@ -50,7 +50,7 @@ const FEATURES = {
   // AI Actions + Ask AI available on Starter (monthly limits enforced)
   ai_actions: ['starter', 'standard', 'premium'],
   ai_ask: ['starter', 'standard', 'premium'],
-  ai_insights: ['standard', 'premium'],
+  ai_insights: ['starter', 'standard', 'premium'],
   financial_full: ['premium'],
   payroll: ['premium'],
   advanced_reports: ['premium'],
