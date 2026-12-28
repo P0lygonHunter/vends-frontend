@@ -600,7 +600,7 @@ export default function Subscription() {
 
       {/* Payment modal */}
       {paymentPlan && (
-        <div className="fixed inset-0 flex items-center justify-center z-[100] p-4" style={{ background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(6px)' }} onMouseDown={(e) => e.target === e.currentTarget && setPaymentPlan(null); setBillingCycle('monthly')}>
+        <div className="fixed inset-0 flex items-center justify-center z-[100] p-4" style={{ background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(6px)' }} onMouseDown={(e) => { if (e.target === e.currentTarget) { setPaymentPlan(null); setBillingCycle('monthly') } }}>
           <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
             <div className="flex items-start justify-between gap-4 p-6" style={{ background: 'linear-gradient(135deg, #0c4a6e, #0369a1)', color: '#fff' }}>
               <div>
@@ -616,7 +616,7 @@ export default function Subscription() {
                   )}
                 </p>
               </div>
-              <button onClick={() => setPaymentPlan(null); setBillingCycle('monthly')} className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}><X size={18} /></button>
+              <button onClick={() => { setPaymentPlan(null); setBillingCycle('monthly') }} className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}><X size={18} /></button>
             </div>
 
             <div className="p-6">
@@ -692,7 +692,7 @@ export default function Subscription() {
               )}
 
               <div className="flex gap-3">
-                <button onClick={() => setPaymentPlan(null); setBillingCycle('monthly')} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid #e2e8f0', color: '#475569' }}>Cancel</button>
+                <button onClick={() => { setPaymentPlan(null); setBillingCycle('monthly') }} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid #e2e8f0', color: '#475569' }}>Cancel</button>
                 <button onClick={submitPayment} disabled={submitting || !methods.length} className="flex-1 py-3 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7', opacity: submitting ? 0.7 : 1 }}>
                   {submitting ? 'Submitting...' : 'Submit payment request'}
                 </button>
