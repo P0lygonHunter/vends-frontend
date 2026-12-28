@@ -210,7 +210,7 @@ exports.deletePaymentMethod = async (req, res) => {
 exports.createPayment = async (req, res) => {
   try {
     const schoolId = req.schoolId;
-    const { plan, methodId, transactionId, notes, proofImage } = req.body;
+    const { plan, methodId, transactionId, notes, proofImage, billingCycle: cycleRaw } = req.body;
     // Client-supplied amount is ignored — server Pricing is source of truth.
 
     if (!plan || !['starter', 'standard', 'premium', 'lite', 'zk'].includes(plan)) {
@@ -232,10 +232,17 @@ exports.createPayment = async (req, res) => {
     const method = await PaymentMethod.findOne({ _id: methodId, isActive: true });
     if (!method) return res.status(400).json({ error: 'Selected payment method is not available.' });
 
-    const amount = await getPlanAmount(normalizedPlan);
-    if (amount === null || amount < 0) {
+    const billingCycle = String(cycleRaw || 'monthly').toLowerCase() === 'annual' ? 'annual' : 'monthly';
+    const monthlyAmount = await getPlanAmount(normalizedPlan);
+    if (monthlyAmount === null || monthlyAmount < 0) {
       return res.status(400).json({ error: 'Invalid plan pricing.' });
     }
+    const pricingDoc = await getPricingDoc();
+    const freeMonths = Math.max(0, Math.min(6, Number(pricingDoc.yearlyMonthsFree) || 0));
+    // Annual: charge (12 - freeMonths) × monthly, grant 365 days on approval
+    const amount = billingCycle === 'annual'
+      ? Math.round(monthlyAmount * (12 - freeMonths))
+      : monthlyAmount;
 
     const existingPending = await Payment.findOne({
       schoolId,
@@ -270,6 +277,7 @@ exports.createPayment = async (req, res) => {
     const payment = await Payment.create({
       schoolId: school._id,
       schoolName: school.schoolName,
+      billingCycle,
       schoolEmail: school.adminEmail,
       plan: normalizedPlan,
       amount,
@@ -367,8 +375,13 @@ exports.approvePayment = async (req, res) => {
     const school = await School.findById(payment.schoolId);
     if (!school) return res.status(404).json({ error: 'School not found.' });
 
-    const days = 30;
-    const newExpiry = new Date();
+    const cycle = payment.billingCycle === 'annual' ? 'annual' : 'monthly';
+    const days = cycle === 'annual' ? 365 : 30;
+    // Count from approval day, or extend from remaining expiry if still active
+    const base = (school.expiryDate && new Date(school.expiryDate) > new Date())
+      ? new Date(school.expiryDate)
+      : new Date();
+    const newExpiry = new Date(base);
     newExpiry.setDate(newExpiry.getDate() + days);
 
     school.plan = payment.plan;

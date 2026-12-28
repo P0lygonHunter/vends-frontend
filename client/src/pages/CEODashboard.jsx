@@ -2971,7 +2971,8 @@ Promo label</label>
                                   { key: 'test_generator_month', label: 'Test generator / month' },
                                   { key: 'ai_actions_month', label: 'AI Action drafts / month' },
                                   { key: 'ai_ask_month', label: 'Ask AI questions / month' },
-                                  { key: 'result_card_term', label: 'Result cards / term' },
+                                  { key: 'result_card_term', label: 'Result cards / term (academic year)' },
+                                  { key: 'date_sheet_month', label: 'Date sheets queued / month' },
                                 ].map((row, i) => (
                                   <tr key={row.key} style={{ borderTop: '1px solid var(--app-border)', background: i % 2 ? 'var(--app-card-2)' : 'var(--app-card)' }}>
                                     <td className="px-3 py-2 font-medium">{row.label}</td>

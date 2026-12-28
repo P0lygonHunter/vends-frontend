@@ -17,6 +17,7 @@ export default function Subscription() {
   const [selectedMethodId, setSelectedMethodId] = useState('')
   const [transactionId, setTransactionId] = useState('')
   const [proofImage, setProofImage] = useState('')
+  const [billingCycle, setBillingCycle] = useState('monthly')
   const [notes, setNotes] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitMsg, setSubmitMsg] = useState('')
@@ -30,6 +31,18 @@ export default function Subscription() {
     featuresStarter: [], featuresStandard: [], featuresPremium: [],
   })
   const [catalog, setCatalog] = useState(null)
+
+
+  const freeMonthsAnnual = Math.max(0, Number(pricing.yearlyMonthsFree) || 0)
+  const monthlyPayFor = (planKey) => {
+    const n = Number(pricing[planKey] || 0)
+    return n
+  }
+  const displayAmountForCycle = (planKey, cycle) => {
+    const m = monthlyPayFor(planKey)
+    if (cycle === 'annual') return Math.round(m * (12 - freeMonthsAnnual))
+    return m
+  }
 
   const formatPrice = (n) => `PKR ${Number(n || 0).toLocaleString('en-PK')}`
 
@@ -241,9 +254,10 @@ export default function Subscription() {
         transactionId: transactionId.trim(),
         proofImage,
         notes: notes.trim(),
+        billingCycle,
       })
       setSubmitMsg('Payment submitted with screenshot. Status: Pending verification.')
-      setPaymentPlan(null)
+      setPaymentPlan(null); setBillingCycle('monthly')
       setProofImage('')
       loadAll()
     } catch (err) {
@@ -586,7 +600,7 @@ export default function Subscription() {
 
       {/* Payment modal */}
       {paymentPlan && (
-        <div className="fixed inset-0 flex items-center justify-center z-[100] p-4" style={{ background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(6px)' }} onMouseDown={(e) => e.target === e.currentTarget && setPaymentPlan(null)}>
+        <div className="fixed inset-0 flex items-center justify-center z-[100] p-4" style={{ background: 'rgba(15,23,42,0.62)', backdropFilter: 'blur(6px)' }} onMouseDown={(e) => e.target === e.currentTarget && setPaymentPlan(null); setBillingCycle('monthly')}>
           <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
             <div className="flex items-start justify-between gap-4 p-6" style={{ background: 'linear-gradient(135deg, #0c4a6e, #0369a1)', color: '#fff' }}>
               <div>
@@ -602,10 +616,27 @@ export default function Subscription() {
                   )}
                 </p>
               </div>
-              <button onClick={() => setPaymentPlan(null)} className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}><X size={18} /></button>
+              <button onClick={() => setPaymentPlan(null); setBillingCycle('monthly')} className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.12)', color: '#fff' }}><X size={18} /></button>
             </div>
 
             <div className="p-6">
+              <div className="flex gap-2 mb-5 p-1 rounded-xl" style={{ background: '#f1f5f9' }}>
+                <button type="button" onClick={() => setBillingCycle('monthly')}
+                  className="flex-1 py-2.5 rounded-lg text-sm font-bold transition"
+                  style={{ background: billingCycle === 'monthly' ? '#fff' : 'transparent', color: billingCycle === 'monthly' ? '#0f172a' : '#64748b', boxShadow: billingCycle === 'monthly' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>
+                  Monthly
+                </button>
+                <button type="button" onClick={() => setBillingCycle('annual')}
+                  className="flex-1 py-2.5 rounded-lg text-sm font-bold transition"
+                  style={{ background: billingCycle === 'annual' ? '#fff' : 'transparent', color: billingCycle === 'annual' ? '#0f172a' : '#64748b', boxShadow: billingCycle === 'annual' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none' }}>
+                  Annual{freeMonthsAnnual > 0 ? ` · ${freeMonthsAnnual} mo free` : ''}
+                </button>
+              </div>
+              <div className="mb-4 p-3 rounded-xl text-sm font-semibold" style={{ background: '#ecfdf5', color: '#065f46' }}>
+                Amount due: {formatPrice(displayAmountForCycle(paymentPlan.key, billingCycle))}
+                {billingCycle === 'annual' ? ' / year (365 days after CEO approval)' : ' / month (30 days after CEO approval)'}
+              </div>
+
               <div className="p-4 rounded-xl mb-5 text-sm" style={{ background: '#e0f2fe', color: '#075985' }}>
                 1. Choose a payment method, copy the number, and pay the amount.<br />
                 2. Enter the <strong>transaction / reference ID</strong> (required).<br />
@@ -661,7 +692,7 @@ export default function Subscription() {
               )}
 
               <div className="flex gap-3">
-                <button onClick={() => setPaymentPlan(null)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid #e2e8f0', color: '#475569' }}>Cancel</button>
+                <button onClick={() => setPaymentPlan(null); setBillingCycle('monthly')} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ border: '1px solid #e2e8f0', color: '#475569' }}>Cancel</button>
                 <button onClick={submitPayment} disabled={submitting || !methods.length} className="flex-1 py-3 rounded-xl text-sm font-bold text-white" style={{ background: '#0284c7', opacity: submitting ? 0.7 : 1 }}>
                   {submitting ? 'Submitting...' : 'Submit payment request'}
                 </button>

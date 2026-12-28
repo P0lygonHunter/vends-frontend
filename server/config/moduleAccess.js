@@ -89,7 +89,7 @@ const PATH_FEATURE = {
 };
 
 let _featureCache = { map: null, loadedAt: 0 };
-const CACHE_MS = 5_000;
+const CACHE_MS = 0; // serverless: never trust stale in-memory matrix
 
 function matrixToAllowedList(matrixObj) {
   const out = {};
@@ -167,7 +167,8 @@ function planAllows(plan, featureKey, featureMap = null) {
 }
 
 async function planAllowsAsync(plan, featureKey) {
-  const map = await getFeatureMap();
+  // Always reload from DB so CEO Plan Access changes apply immediately on serverless
+  const map = await loadFeatureMatrix();
   return planAllows(plan, featureKey, map);
 }
 

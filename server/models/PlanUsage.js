@@ -9,7 +9,7 @@ const PlanUsageSchema = new mongoose.Schema({
   metric: {
     type: String,
     required: true,
-    enum: ['test_generator', 'ai_actions', 'ai_ask', 'result_card'],
+    enum: ['test_generator', 'ai_actions', 'ai_ask', 'result_card', 'date_sheet'],
   },
   period: { type: String, required: true }, // e.g. 2026-12 or term:<yearId>
   count: { type: Number, default: 0, min: 0 },

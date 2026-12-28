@@ -790,6 +790,12 @@ exports.queueAction = async (req, res) => {
         return res.status(429).json({ error: rc.error, code: rc.code || 'PLAN_LIMIT', used: rc.used, limit: rc.limit });
       }
     }
+    if (qType === 'date_sheet') {
+      const ds = await planUsage.checkLimit(school, 'date_sheet', { amount: 1 });
+      if (!ds.ok) {
+        return res.status(429).json({ error: ds.error, code: ds.code || 'PLAN_LIMIT', used: ds.used, limit: ds.limit });
+      }
+    }
 
     const body = String(req.body.body || req.body.text || '').trim();
     if (!body) return res.status(400).json({ error: 'Message body is required.' });
@@ -831,6 +837,9 @@ exports.queueAction = async (req, res) => {
 
     if (qType === 'result_card') {
       await planUsage.consumeLimit(school, 'result_card', { amount: 1 });
+    }
+    if (qType === 'date_sheet') {
+      await planUsage.consumeLimit(school, 'date_sheet', { amount: 1 });
     }
 
     res.status(201).json({

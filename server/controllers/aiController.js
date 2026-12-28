@@ -329,10 +329,11 @@ exports.getInsights = async (req, res) => {
 
     if (!(await planAllowsAsync(school.plan, 'ai_insights'))) {
       return res.status(403).json({
-        error: 'AI Insights is available on Standard and Premium plans.',
+        error: 'AI Insights is not enabled for your plan. Ask the platform admin to open it under Plan Access, or upgrade.',
         code: 'AI_PLAN',
         locked: true,
-        minPlan: 'standard',
+        feature: 'ai_insights',
+        currentPlan: school.plan,
       });
     }
 

@@ -22,7 +22,7 @@ router.post('/plan-usage/consume', requireSchoolAuth, requireSchoolScope, async 
     const school = await School.findById(req.auth.schoolId);
     if (!school) return res.status(404).json({ error: 'School not found' });
     const metric = String(req.body.metric || '').trim();
-    const allowed = ['test_generator', 'ai_actions', 'ai_ask', 'result_card'];
+    const allowed = ['test_generator', 'ai_actions', 'ai_ask', 'result_card', 'date_sheet'];
     if (!allowed.includes(metric)) {
       return res.status(400).json({ error: 'Invalid metric' });
     }

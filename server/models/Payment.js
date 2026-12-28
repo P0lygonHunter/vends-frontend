@@ -5,6 +5,7 @@ const PaymentSchema = new mongoose.Schema({
   schoolName: { type: String, required: true },
   schoolEmail: { type: String, required: true },
   plan: { type: String, enum: ['starter', 'standard', 'premium', 'lite', 'zk'], required: true },
+  billingCycle: { type: String, enum: ['monthly', 'annual'], default: 'monthly' },
   amount: { type: Number, required: true, min: 0 },
   methodType: { type: String, required: true },
   methodLabel: { type: String, required: true },

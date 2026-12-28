@@ -23,6 +23,9 @@ async function checkLimit(school, metric, opts = {}) {
   } else if (metric === 'result_card') {
     limitKey = 'result_card_term';
     period = termPeriodKey(opts.academicYearId || school?.currentAcademicYearId);
+  } else if (metric === 'date_sheet') {
+    limitKey = 'date_sheet_month';
+    period = monthPeriodKey();
   } else {
     return { ok: true, used: 0, limit: null, remaining: null, period: '' };
   }
@@ -85,6 +88,7 @@ async function getUsageSummary(school) {
     { metric: 'ai_actions', period: month, limit: limits.ai_actions_month },
     { metric: 'ai_ask', period: month, limit: limits.ai_ask_month },
     { metric: 'result_card', period: term, limit: limits.result_card_term },
+    { metric: 'date_sheet', period: month, limit: limits.date_sheet_month },
   ];
   const out = {};
   for (const m of metrics) {
