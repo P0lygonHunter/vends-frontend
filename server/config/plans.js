@@ -33,7 +33,7 @@ async function getPricingDoc() {
   if (pricing.standard == null) pricing.standard = 8000;
 
   // One-time commercial pack (CEO can edit after). Revision 3 = Nov 2026 Synapse rates.
-  const REV = 3;
+  const REV = 4;
   if (Number(pricing.pricingRevision || 0) < REV) {
     pricing.starter = 4000;
     pricing.standard = 8000;
@@ -55,32 +55,33 @@ async function getPricingDoc() {
     pricing.promoLabel = 'Limited offer';
     pricing.yearlyMonthsFree = 2;
     pricing.featuresStarter = [
-      'Up to 150 students (~Rs 35 / student story)',
+      'Up to 150 students and 15 teachers',
       'Students, teachers, classes, attendance, timetable',
-      'Basic fees + parent fee-receipt screenshot path',
+      'Fee tracking and parent payment receipt uploads',
       'SE Community: two-way text chat',
-      'No voice / general file dump in chat (Starter)',
-      'Test generator, date sheet & result cards: locked',
-      'AI Actions & Ask AI (Neuron): locked',
+      'Date sheet (unlimited) and result cards (up to 150 per term)',
+      'Test generator: 10 tests per month',
+      '25 AI message drafts and 30 Ask AI questions per month',
       'Email support'
     ];
     pricing.featuresStandard = [
-      'Up to 350 students (~Rs 30 / student story)',
+      'Up to 350 students and 40 teachers',
       'Everything in Starter',
-      'SE Community full: text + voice + attachments',
-      'Communication Center (broadcast)',
-      'Digital fee payment verification',
-      'Test generator, date sheet & result cards',
-      'AI Actions (Neuron)',
-      'Ask AI chat',
-      'Priority email support'
+      'SE Community: text, voice notes and file attachments',
+      'Broadcast messaging and digital fee payment verification',
+      'Unlimited result cards with auto PDF',
+      'Test generator: 50 tests per month',
+      '150 AI message drafts and 150 Ask AI questions per month',
+      'Reports and financial management basics'
     ];
     pricing.featuresPremium = [
-      'Up to 700 students (~Rs 25 / student story)',
+      'Up to 700 students and 80 teachers',
       'Everything in Standard',
-      'Higher AI token bags & priority',
-      'Multi-campus ready limits',
-      'Dedicated onboarding support'
+      'Test generator: 150 tests per month',
+      '500 AI message drafts and 500 Ask AI questions per month',
+      'Payroll, advanced reports and full financial tools',
+      'Multi-campus management (Coming Soon)',
+      'Priority support'
     ];
     pricing.pricingRevision = REV;
     await pricing.save();

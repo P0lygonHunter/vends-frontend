@@ -47,7 +47,7 @@ export default function Subscription() {
       color: '#059669',
       bg: '#ecfdf5',
       icon: '🆓',
-      description: 'Automatic on signup — not a purchasable plan.',
+      description: 'Included automatically with every new school account.',
       features: ['Up to 100 students', 'Core modules', 'Then choose Starter / Standard / Premium'],
     },
     starter: {
@@ -366,7 +366,7 @@ export default function Subscription() {
                           if (!bits.length && legacy > 0) bits.push(`${legacy}% off selected plans`)
                           let line = bits.length ? bits.join(' · ') : 'Limited-time pricing on selected plans'
                           if (Number(pricing.yearlyMonthsFree) > 0) {
-                            line += `. Plus, get ${pricing.yearlyMonthsFree} months free with annual billing`
+                            line += `. Plus, get ${pricing.yearlyMonthsFree} month free on annual billing`
                           }
                           return line + '.'
                         })()}
@@ -499,9 +499,7 @@ export default function Subscription() {
               </div>
 
               <div className="mb-7 p-5 rounded-2xl text-sm" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', color: '#475569' }}>
-                <strong style={{ color: '#0f172a' }}>Subscription lifecycle:</strong>{' '}
-                Free Trial → Upgrade → Active plan → Renew before expiry → Expired (features lock until payment approved).
-                Use <strong>Renew Plan</strong> when 14 or fewer days remain on a paid plan.
+                Renew anytime within 14 days of expiry to keep your school running without interruption.
               </div>
 
               {/* Recent payments */}

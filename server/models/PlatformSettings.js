@@ -34,16 +34,16 @@ const DEFAULT_FEATURES = {
   chat_attachments: { starter: false, standard: true, premium: true },
   chat_voice: { starter: false, standard: true, premium: true },
   digital_payment_verify: { starter: false, standard: true, premium: true },
-  exams: { starter: false, standard: true, premium: true },
-  test_generator: { starter: false, standard: true, premium: true },
-  date_sheet: { starter: false, standard: true, premium: true },
-  result_card: { starter: false, standard: true, premium: true },
+  exams: { starter: true, standard: true, premium: true },
+  test_generator: { starter: true, standard: true, premium: true },
+  date_sheet: { starter: true, standard: true, premium: true },
+  result_card: { starter: true, standard: true, premium: true },
   reports: { starter: false, standard: true, premium: true },
   financial_basic: { starter: false, standard: true, premium: true },
 
-  // AI — locked on Starter by default (CEO can change)
-  ai_actions: { starter: false, standard: true, premium: true },
-  ai_ask: { starter: false, standard: true, premium: true },
+  // AI Actions + Ask AI open on Starter (usage limits apply)
+  ai_actions: { starter: true, standard: true, premium: true },
+  ai_ask: { starter: true, standard: true, premium: true },
   ai_insights: { starter: false, standard: true, premium: true },
 
   // Premium only
@@ -70,6 +70,8 @@ const PlatformSettingsSchema = new mongoose.Schema({
   },
 
   /** Optional labels for custom modules added via CEO "Add Module" */
+  featuresRevision: { type: Number, default: 0 },
+
   customModules: [{
     key: { type: String, required: true },
     label: { type: String, required: true },
@@ -91,7 +93,24 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
       purgeDays: 4,
       features: DEFAULT_FEATURES,
       customModules: [],
+      featuresRevision: 2,
     });
+    return doc;
+  }
+  // One-time open exams / date sheet / result / test gen / AI for Starter
+  const REV = 2;
+  if (Number(doc.featuresRevision || 0) < REV) {
+    const openStarter = ['exams', 'test_generator', 'date_sheet', 'result_card', 'ai_actions', 'ai_ask'];
+    const feats = { ...(doc.features && typeof doc.features === 'object' ? Object.fromEntries(
+      typeof doc.features.entries === 'function' ? doc.features.entries() : Object.entries(doc.features)
+    ) : {}) };
+    for (const k of openStarter) {
+      const cur = feats[k] || { starter: false, standard: true, premium: true };
+      feats[k] = { starter: true, standard: cur.standard !== false, premium: cur.premium !== false };
+    }
+    doc.features = feats;
+    doc.featuresRevision = REV;
+    await doc.save();
   }
   return doc;
 };

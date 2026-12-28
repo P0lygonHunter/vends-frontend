@@ -166,6 +166,7 @@ const storageRoutes = require('./routes/storageRoutes');
 const parentRoutes = require('./routes/parentRoutes');
 const teacherAuthRoutes = require('./routes/teacherAuthRoutes');
 const communityRoutes = require('./routes/communityRoutes');
+const planUsageRoutes = require('./routes/planUsageRoutes');
 
 app.use('/api/ceo', ceoRoutes);
 app.use('/api', pwaRoutes);
@@ -188,6 +189,7 @@ app.use('/api', moduleRoutes);
 app.use('/api', financialRoutes);
 app.use('/api', aiRoutes);
 app.use('/api', storageRoutes);
+app.use('/api', planUsageRoutes);
 
 if (process.env.NODE_ENV !== 'production') app.get('/api/debug/db', requireCeoAuth, async (req, res) => {
   try {

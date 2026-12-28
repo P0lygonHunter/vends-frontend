@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const School = require('../models/School');
+const planUsage = require('../services/planUsageService');
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
 const Attendance = require('../models/Attendance');
@@ -435,6 +436,16 @@ exports.askAi = async (req, res) => {
       });
     }
 
+    const monthAsk = await planUsage.checkLimit(school, 'ai_ask', { amount: 1 });
+    if (!monthAsk.ok) {
+      return res.status(429).json({
+        error: monthAsk.error,
+        code: monthAsk.code || 'PLAN_LIMIT',
+        used: monthAsk.used,
+        limit: monthAsk.limit,
+      });
+    }
+
     const planKey = effectivePlanKey(school.plan);
     const quotas = quotasForPlan(config, planKey, school);
     if ((quotas.dailyAskQuota || quotas.dailyAiQuota) <= 0) {
@@ -540,6 +551,8 @@ exports.askAi = async (req, res) => {
 
     const answer = result?.text || 'No response from AI.';
     const suggestedActions = detectAskActions(question, stats);
+        await planUsage.consumeLimit(school, 'ai_ask', { amount: 1 });
+
     res.json({
       answer,
       model: result?.model || meta.modelId,

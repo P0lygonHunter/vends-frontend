@@ -34,38 +34,39 @@ const PricingSchema = new mongoose.Schema({
   featuresStarter: {
     type: [String],
     default: [
-      'Up to 150 students (~Rs 35 / student story)',
+      'Up to 150 students and 15 teachers',
       'Students, teachers, classes, attendance, timetable',
-      'Basic fees + parent fee-receipt screenshot path',
+      'Fee tracking and parent payment receipt uploads',
       'SE Community: two-way text chat',
-      'No voice / general file dump in chat (Starter)',
-      'Test generator, date sheet & result cards: locked',
-      'AI Actions & Ask AI (Neuron): locked',
+      'Date sheet (unlimited) and result cards (up to 150 per term)',
+      'Test generator: 10 tests per month',
+      '25 AI message drafts and 30 Ask AI questions per month',
       'Email support'
     ]
   },
   featuresStandard: {
     type: [String],
     default: [
-      'Up to 350 students (~Rs 30 / student story)',
+      'Up to 350 students and 40 teachers',
       'Everything in Starter',
-      'SE Community full: text + voice + attachments',
-      'Communication Center (broadcast)',
-      'Digital fee payment verification',
-      'Test generator, date sheet & result card tools',
-      'AI Actions (templates) + limited Ask AI / Neuron',
-      'School analytics (standard)'
+      'SE Community: text, voice notes and file attachments',
+      'Broadcast messaging and digital fee payment verification',
+      'Unlimited result cards with auto PDF',
+      'Test generator: 50 tests per month',
+      '150 AI message drafts and 150 Ask AI questions per month',
+      'Reports and financial management basics'
     ]
   },
   featuresPremium: {
     type: [String],
     default: [
-      'Up to 700 students (~Rs 25 / student story)',
+      'Up to 700 students and 80 teachers',
       'Everything in Standard',
-      'Higher AI Actions & Ask AI / Neuron daily caps',
-      'Advanced analytics & priority support',
-      'Multi-campus ready limits',
-      'Best value per student at scale'
+      'Test generator: 150 tests per month',
+      '500 AI message drafts and 500 Ask AI questions per month',
+      'Payroll, advanced reports and full financial tools',
+      'Multi-campus management (Coming Soon)',
+      'Priority support'
     ]
   },
 
@@ -81,7 +82,7 @@ const PricingSchema = new mongoose.Schema({
   promoOnPremium: { type: Boolean, default: true },
 
   /** Bump to re-seed recommended commercial pack once on server */
-  pricingRevision: { type: Number, default: 3 },
+  pricingRevision: { type: Number, default: 4 },
 }, { timestamps: true });
 
 module.exports = mongoose.models.Pricing || mongoose.model('Pricing', PricingSchema);

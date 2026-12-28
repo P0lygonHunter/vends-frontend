@@ -7,6 +7,7 @@ const Teacher = require('../models/Teacher');
 const Attendance = require('../models/Attendance');
 const FeeRecord = require('../models/FeeRecord');
 const { findOrCreateConversation, postMessage } = require('./chatController');
+const planUsage = require('../services/planUsageService');
 const { getAiConfig } = require('../services/aiConfigService');
 const { ensureTokenBag, tokenBagLimit } = require('../services/aiTokenBag');
 const { chatCompletion, providersStatus } = require('../services/aiGateway');
@@ -397,6 +398,16 @@ exports.generateActions = async (req, res) => {
       });
     }
 
+    const monthCheck = await planUsage.checkLimit(school, 'ai_actions', { amount: 1 });
+    if (!monthCheck.ok) {
+      return res.status(429).json({
+        error: monthCheck.error,
+        code: monthCheck.code || 'PLAN_LIMIT',
+        used: monthCheck.used,
+        limit: monthCheck.limit,
+      });
+    }
+
     const today = utcDateKey();
     resetActionCounters(school, today);
     const aiCfg = await getAiConfig();
@@ -448,6 +459,9 @@ exports.generateActions = async (req, res) => {
     }
 
     const docs = await AiActionDraft.insertMany(candidates.map((d) => ({ ...d, schoolId, status: 'pending' })));
+    if (docs.length) {
+      await planUsage.consumeLimit(school, 'ai_actions', { amount: docs.length });
+    }
 
     let autoSent = 0;
     if (school.aiActionSettings?.autoApproveTemplates && !useAi) {
@@ -769,6 +783,14 @@ exports.queueAction = async (req, res) => {
     const school = await School.findById(schoolId);
     if (!school) return res.status(404).json({ error: 'School not found' });
 
+    const qType = String(req.body.type || '').trim();
+    if (qType === 'result_card') {
+      const rc = await planUsage.checkLimit(school, 'result_card', { amount: 1 });
+      if (!rc.ok) {
+        return res.status(429).json({ error: rc.error, code: rc.code || 'PLAN_LIMIT', used: rc.used, limit: rc.limit });
+      }
+    }
+
     const body = String(req.body.body || req.body.text || '').trim();
     if (!body) return res.status(400).json({ error: 'Message body is required.' });
     if (body.length > 2000) return res.status(400).json({ error: 'Message too long (max 2000 characters).' });
@@ -806,6 +828,10 @@ exports.queueAction = async (req, res) => {
       source: 'rules',
       tokensEstimate: 0,
     });
+
+    if (qType === 'result_card') {
+      await planUsage.consumeLimit(school, 'result_card', { amount: 1 });
+    }
 
     res.status(201).json({
       message: 'Draft queued in AI Actions. Open AI Actions → Pending to preview and Approve & send.',

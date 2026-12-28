@@ -1,3 +1,5 @@
+import axios from 'axios'
+import API_BASE_URL from '../config/api'
 import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
 import { fetchSubscriptionLifecycle } from '../utils/subscriptionLock';
@@ -175,7 +177,7 @@ export default function TestGenerator() {
     const listSavedPapers = () => {
         try { return JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); } catch { return []; }
     };
-    const saveNamedPaper = () => {
+    const saveNamedPaper = async () => {
         if (readOnly) {
             alert('Plan ended — saving new papers is locked during grace. You can load a previously saved paper and print it.');
             return;
@@ -192,6 +194,18 @@ export default function TestGenerator() {
         };
         const all = listSavedPapers().filter((p) => p.name !== entry.name);
         all.unshift(entry);
+        try {
+          const token = localStorage.getItem('authToken');
+          await axios.post(
+            `${API_BASE_URL}/plan-usage/consume`,
+            { metric: 'test_generator', amount: 1 },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+        } catch (err) {
+          const msg = err.response?.data?.error || err.message || 'Test generator limit reached';
+          alert(msg);
+          return;
+        }
         localStorage.setItem(SAVED_KEY, JSON.stringify(all.slice(0, 20)));
         alert('Paper saved: ' + entry.name);
     };
