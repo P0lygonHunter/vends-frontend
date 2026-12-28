@@ -408,9 +408,33 @@ exports.getInsights = async (req, res) => {
       quota: publicQuota(school, config, planKey),
       killSwitch: Boolean(config.killSwitch),
     });
-  } catch (err) {
+    } catch (err) {
     console.error('[getInsights]', err);
-    res.status(500).json({ error: err.message || 'Failed to load AI insights.' });
+    // Never leave the dashboard empty — return minimal rule cards
+    try {
+      const schoolId = req.auth?.schoolId;
+      const school = schoolId ? await School.findById(schoolId) : null;
+      const stats = schoolId ? await loadSchoolStats(schoolId) : { studentCount: 0, teacherCount: 0, absentToday: 0, pendingFeeBalance: 0 };
+      const cards = ruleBasedCards(stats, school || { schoolName: 'School' });
+      return res.json({
+        cards: cards.slice(0, 3),
+        source: 'rules-fallback',
+        model: null,
+        generatedAt: new Date().toISOString(),
+        warning: err.message || 'insights_fallback',
+      });
+    } catch (e2) {
+      return res.json({
+        cards: [{
+          id: 'fallback',
+          title: 'Insights warming up',
+          body: 'Open Attendance or add students to see live recommendations here.',
+          tone: 'info',
+        }],
+        source: 'static-fallback',
+        model: null,
+      });
+    }
   }
 };
 

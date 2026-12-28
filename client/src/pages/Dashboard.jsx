@@ -30,9 +30,41 @@ export default function Dashboard() {
   const [plan, setPlan] = useState(localStorage.getItem('plan') || 'starter')
   const [planFeatures, setPlanFeatures] = useState(null)
 
+  const buildLocalInsightCards = (s) => {
+    const students = Number(s?.students) || 0
+    const teachers = Number(s?.teachers) || 0
+    const absent = Number(s?.absent) || 0
+    const present = Number(s?.present) || 0
+    const rate = Number(s?.attendanceRate) || 0
+    return [
+      {
+        id: 'local-attendance',
+        title: absent > 0 ? 'Attendance attention' : 'Attendance looks steady',
+        body: absent > 0
+          ? `${absent} student(s) marked absent today. Review Attendance and send reminders from AI Actions if needed.`
+          : `Present today: ${present}. Attendance rate: ${rate}%. Keep the streak going.`,
+        tone: absent > 0 ? 'warn' : 'ok',
+      },
+      {
+        id: 'local-roster',
+        title: 'School roster',
+        body: `You have ${students} student(s) and ${teachers} teacher(s) registered. Add classes and subjects to unlock richer insights.`,
+        tone: 'info',
+      },
+      {
+        id: 'local-next',
+        title: 'Next step',
+        body: 'Use AI Actions to queue date sheets, fee reminders, or result messages for parents — review then Approve & send.',
+        tone: 'info',
+      },
+    ]
+  }
+
   useEffect(() => {
-    fetchData()
-    fetchInsights()
+    ;(async () => {
+      const s = await fetchData()
+      await fetchInsights(false, s)
+    })()
     // Live plan + CEO Plan Access flags
     if (schoolId) {
       axios.get(`${API_BASE_URL}/school/check/${schoolId}`).then((res) => {
@@ -45,37 +77,45 @@ export default function Dashboard() {
     }
   }, [])
 
-  const fetchInsights = async (refresh = false) => {
+  const fetchInsights = async (refresh = false, statsOverride = null) => {
     setAiMeta((m) => ({ ...m, loading: true, error: '' }))
     try {
-      const res = await axios.get(`${API_BASE_URL}/ai/insights${refresh ? '?refresh=1' : ''}`)
-      setAiCards(Array.isArray(res.data.cards) ? res.data.cards : [])
+      const res = await axios.get(`${API_BASE_URL}/ai/insights${refresh ? '?refresh=1' : ''}`, {
+        timeout: 25000,
+      })
+      const cards = Array.isArray(res.data?.cards) ? res.data.cards : []
+      if (cards.length) {
+        setAiCards(cards)
+        setAiMeta({
+          loading: false,
+          locked: false,
+          error: '',
+          quota: res.data.quota || null,
+          source: res.data.source || null,
+          gateway: Boolean(res.data.gateway),
+        })
+        return
+      }
+      // Empty cards from API — fill from local stats
+      setAiCards(buildLocalInsightCards(statsOverride || stats))
       setAiMeta({
         loading: false,
         locked: false,
         error: '',
-        quota: res.data.quota || null,
-        source: res.data.source || null,
-        gateway: Boolean(res.data.gateway),
+        quota: res.data?.quota || null,
+        source: 'local',
+        gateway: false,
       })
     } catch (err) {
-      const code = err.response?.data?.code
-      const locked = code === 'AI_PLAN' || err.response?.status === 403 && err.response?.data?.locked
-      setAiCards([])
+      // Never block the dashboard: show local rule-based cards from current stats
+      console.warn('[insights]', err.response?.status, err.response?.data?.error || err.message)
+      setAiCards(buildLocalInsightCards(statsOverride || stats))
       setAiMeta({
         loading: false,
-        locked: Boolean(locked || code === 'AI_PLAN'),
-        error: (() => {
-          const raw = err.response?.data?.error || 'Could not load AI insights'
-          if (/standard plan or higher/i.test(String(raw))) {
-            return 'Could not load AI insights. Click Retry. If this continues, hard-refresh (Ctrl+Shift+R).'
-          }
-          return raw
-        })(),
-        quota: err.response?.data?.limit != null
-          ? { limit: err.response.data.limit, used: err.response.data.used }
-          : null,
-        source: null,
+        locked: false,
+        error: '',
+        quota: null,
+        source: 'local',
         gateway: false,
       })
     }
@@ -96,21 +136,22 @@ export default function Dashboard() {
   }
 
   const fetchData = async () => {
-
+    let nextStats = null
     try {
       const [studentsRes, teachersRes, attRes] = await Promise.all([
         axios.get(`${API_BASE_URL}/students/${schoolId}`),
         axios.get(`${API_BASE_URL}/teachers/${schoolId}`),
         axios.get(`${API_BASE_URL}/attendance/stats/${schoolId}`)
       ])
-      setStats({
+      nextStats = {
         students: studentsRes.data.length,
         teachers: teachersRes.data.length,
         attendanceRate: attRes.data.rate || 0,
         present: attRes.data.present || 0,
         absent: attRes.data.absent || 0,
         onLeave: attRes.data.onLeave || 0,
-      })
+      }
+      setStats(nextStats)
       setActivity(studentsRes.data.slice(-5).reverse())
       try {
         const vs = await axios.get(`${API_BASE_URL}/v-service`)
@@ -122,6 +163,7 @@ export default function Dashboard() {
       console.log(err)
     }
     setLoading(false)
+    return nextStats
   }
 
   const statCards = [
