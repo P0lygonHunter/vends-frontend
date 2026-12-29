@@ -95,21 +95,13 @@ exports.requireModuleAccess = (featureKey) => async (req, res, next) => {
     const plan = req.schoolPlan || 'free_trial';
     if (await planAllowsAsync(plan, featureKey)) return next();
     const need = minPlanForFeature(featureKey);
-    const planKey = effectivePlanKey(plan);
-    const label = String(featureKey || 'feature').replace(/_/g, ' ');
-    // If min plan is at or below current plan, this is a CEO Plan Access off-switch — not an upgrade upsell
-    const rank = { starter: 1, standard: 2, premium: 3 };
-    const ceoGate = (rank[planKey] || 1) >= (rank[need] || 3);
-    const error = ceoGate
-      ? `${label} is turned off for the ${planKey} plan in CEO → Plan Access. Enable it there and Save.`
-      : `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`;
+    // School-facing only — never mention CEO panel; professional upgrade copy
     return res.status(403).json({
-      error,
+      error: `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`,
       code: 'PLAN_REQUIRED',
       feature: featureKey,
       requiredPlan: need,
       currentPlan: plan,
-      ceoPlanAccess: ceoGate,
     });
   } catch (err) {
     next(err);

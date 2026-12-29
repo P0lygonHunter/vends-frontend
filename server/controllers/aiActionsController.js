@@ -492,13 +492,12 @@ exports.listActions = async (req, res) => {
     const school = await School.findById(schoolId).select('aiActionUsageDate aiActionGenerateCount aiActionTokensUsed aiTokenBagDate aiTokenBagUsed plan aiActionSettings messageTemplates');
     if (!school) return res.status(404).json({ error: 'School not found' });
 
-    // CEO Plan Access is source of truth — same matrix as Plan Access page
+    // CEO Plan Access is source of truth (server-side); school UI gets professional upgrade copy only
     if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
-      const { minPlanForFeature, effectivePlanKey } = require('../config/moduleAccess');
+      const { minPlanForFeature } = require('../config/moduleAccess');
       const need = minPlanForFeature('ai_actions');
-      const planKey = effectivePlanKey(school.plan);
       return res.status(403).json({
-        error: `AI Actions is off for the ${planKey} plan in CEO → Plan Access. Enable the ${planKey} checkbox for AI Actions and click Save, or upgrade if your plan should not include it.`,
+        error: `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`,
         code: 'AI_ACTIONS_LOCKED',
         locked: true,
         feature: 'ai_actions',

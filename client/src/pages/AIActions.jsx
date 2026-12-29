@@ -118,7 +118,7 @@ export default function AIActions() {
         // Prefer CEO matrix message; avoid stale "Upgrade to Standard" when Plan Access has Starter on
         setMsg(
           data.error
-          || 'AI Actions is off for your plan in CEO → Plan Access. Enable AI Actions for your plan and Save.'
+          || 'This feature requires the Standard plan or higher. Upgrade from Subscription.'
         )
         setActions([])
       } else {
@@ -1319,9 +1319,9 @@ export default function AIActions() {
   return (
     <PageLayout title="AI Actions">
       {planReady && !aiActionsAllowed && (
-        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>AI Actions is locked on your plan.</strong>{' '}
-          This feature requires a higher plan, or the platform admin can enable it under <em>CEO → Plan Access</em>.
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <strong>Plan upgrade required.</strong>{' '}
+          This feature requires the Standard plan or higher. Upgrade from Subscription.
           <div className="mt-2">
             <a href="/subscription" className="text-sky-700 font-semibold underline">Open Subscription</a>
           </div>

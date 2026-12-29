@@ -36,21 +36,12 @@ function featureForModuleName(name) {
 
 function deny(res, plan, feature) {
   const need = minPlanForFeature(feature);
-  const { effectivePlanKey } = require('../config/moduleAccess');
-  const planKey = effectivePlanKey(plan);
-  const rank = { starter: 1, standard: 2, premium: 3 };
-  const ceoGate = (rank[planKey] || 1) >= (rank[need] || 3);
-  const label = String(feature || 'feature').replace(/_/g, ' ');
-  const error = ceoGate
-    ? `${label} is turned off for the ${planKey} plan in CEO → Plan Access. Enable it there and Save.`
-    : `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`;
   return res.status(403).json({
-    error,
+    error: `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`,
     code: 'PLAN_REQUIRED',
     feature,
     requiredPlan: need,
     currentPlan: plan,
-    ceoPlanAccess: ceoGate,
   });
 }
 

@@ -89,7 +89,7 @@ export default function Dashboard() {
       setAiMeta({
         loading: false,
         locked: true,
-        error: 'AI Insights is off for your plan. CEO can enable it under Plan Access.',
+        error: 'AI Insights is not available on your current plan. Upgrade from Subscription.',
         quota: null,
         source: null,
         gateway: false,
@@ -106,7 +106,7 @@ export default function Dashboard() {
         setAiMeta({
           loading: false,
           locked: true,
-          error: res.data.error || 'AI Insights is off for your plan.',
+          error: res.data.error || 'AI Insights is not available on your current plan. Upgrade from Subscription.',
           quota: res.data.quota || null,
           source: null,
           gateway: false,
@@ -143,7 +143,7 @@ export default function Dashboard() {
         setAiMeta({
           loading: false,
           locked: true,
-          error: err.response?.data?.error || 'AI Insights is off for your plan.',
+          error: err.response?.data?.error || 'AI Insights is not available on your current plan. Upgrade from Subscription.',
           quota: null,
           source: null,
           gateway: false,
@@ -308,7 +308,7 @@ export default function Dashboard() {
                 style={{ background: '#f0f9ff', borderColor: '#bae6fd', color: '#0c4a6e' }}>
                 {aiMeta.error || (canInsights
                   ? 'Could not load insights. Click Retry or Refresh insights.'
-                  : 'AI Insights is off for this plan. Enable it under CEO → Plan Access for your plan, Save, then Retry.')}
+                  : 'AI Insights is not available on your current plan. Upgrade from Subscription.')}
                 <button type="button" className="ml-2 font-bold underline" onClick={() => fetchInsights(true)}>
                   Retry
                 </button>
