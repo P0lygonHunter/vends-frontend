@@ -392,7 +392,7 @@ exports.generateActions = async (req, res) => {
     if (!school) return res.status(404).json({ error: 'School not found' });
     if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
       return res.status(403).json({
-        error: 'AI Actions is locked on your plan. Upgrade or ask CEO to open access.',
+        error: 'This feature is not included in your current plan. Upgrade from Subscription.',
         code: 'AI_ACTIONS_LOCKED',
         locked: true,
       });
@@ -492,25 +492,14 @@ exports.listActions = async (req, res) => {
     const school = await School.findById(schoolId).select('aiActionUsageDate aiActionGenerateCount aiActionTokensUsed aiTokenBagDate aiTokenBagUsed plan aiActionSettings messageTemplates');
     if (!school) return res.status(404).json({ error: 'School not found' });
 
-    // CEO Plan Access is source of truth (server-side); school UI gets professional upgrade copy only
-    if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
-      const { minPlanForFeature } = require('../config/moduleAccess');
-      const need = minPlanForFeature('ai_actions');
-      return res.status(403).json({
-        error: `This feature requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher. Upgrade from Subscription.`,
-        code: 'AI_ACTIONS_LOCKED',
-        locked: true,
-        feature: 'ai_actions',
-        requiredPlan: need,
-        currentPlan: school.plan,
-      });
-    }
-
+    // GET list is read-only — always return drafts/usage so the page can render.
+    // Write paths (generate / polish / approve) enforce planAllowsAsync('ai_actions').
     const status = req.query.status || 'pending';
     const filter = { schoolId };
     if (status !== 'all') filter.status = status;
     const list = await AiActionDraft.find(filter).sort({ createdAt: -1 }).limit(200).lean();
     const today = utcDateKey();
+    const allowed = await planAllowsAsync(school.plan, 'ai_actions');
     res.json({
       actions: list,
       usage: {
@@ -521,6 +510,10 @@ exports.listActions = async (req, res) => {
       },
       settings: school?.aiActionSettings || {},
       templates: school?.messageTemplates || {},
+      // Client may show upgrade CTA when false; does not block reading the list
+      locked: !allowed,
+      feature: 'ai_actions',
+      currentPlan: school.plan,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -862,7 +855,7 @@ exports.polishAction = async (req, res) => {
     if (!school) return res.status(404).json({ error: 'School not found' });
     if (!(await planAllowsAsync(school.plan, 'ai_actions')) && !(await planAllowsAsync(school.plan, 'ai_ask'))) {
       return res.status(403).json({
-        error: 'AI Polish is locked on your plan.',
+        error: 'This feature is not included in your current plan. Upgrade from Subscription.',
         code: 'AI_PLAN_LOCKED',
         locked: true,
       });

@@ -112,17 +112,17 @@ export default function AIActions() {
         fee: res.data.templates.fee || '',
         monthly: res.data.templates.monthly || '',
       })
+      // Only show upgrade banner when server says locked (CEO matrix off for this plan)
+      if (res.data.locked) {
+        setMsg('This feature is not included in your current plan. Upgrade from Subscription.')
+      } else {
+        setMsg('')
+      }
     } catch (err) {
       const data = err.response?.data
-      if (data?.code === 'AI_ACTIONS_LOCKED' || data?.locked || data?.code === 'PLAN_REQUIRED') {
-        // Prefer CEO matrix message; avoid stale "Upgrade to Standard" when Plan Access has Starter on
-        setMsg(
-          data.error
-          || 'This feature requires the Standard plan or higher. Upgrade from Subscription.'
-        )
+      setMsg(data?.error || 'Failed to load drafts. Please try again.')
+      if (data?.code === 'AI_ACTIONS_LOCKED' || data?.code === 'PLAN_REQUIRED') {
         setActions([])
-      } else {
-        setMsg(data?.error || 'Failed to load')
       }
     } finally {
       setLoading(false)
@@ -1321,7 +1321,7 @@ export default function AIActions() {
       {planReady && !aiActionsAllowed && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           <strong>Plan upgrade required.</strong>{' '}
-          This feature requires the Standard plan or higher. Upgrade from Subscription.
+          This feature is not included in your current plan. Upgrade from Subscription.
           <div className="mt-2">
             <a href="/subscription" className="text-sky-700 font-semibold underline">Open Subscription</a>
           </div>

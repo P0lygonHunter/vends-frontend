@@ -103,35 +103,45 @@ function matrixToAllowedList(matrixObj) {
   return out;
 }
 
+function coercePlanFlags(v) {
+  if (v === true || v === 1 || v === 'true') return { starter: true, standard: true, premium: true };
+  if (!v || typeof v !== 'object') return { starter: false, standard: false, premium: false };
+  const on = (x) => x === true || x === 1 || x === 'true';
+  return { starter: on(v.starter), standard: on(v.standard), premium: on(v.premium) };
+}
+
 async function loadFeatureMatrix() {
   try {
     const PlatformSettings = require('../models/PlatformSettings');
-    const doc = await PlatformSettings.getOrCreate();
-    const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+    // Ensure doc exists + migrations, then lean() re-read for plain data
+    await PlatformSettings.getOrCreate();
+    const plain = await PlatformSettings.findOne({ key: 'platform' }).lean();
     let raw = {};
-    const feats = plain.features;
+    const feats = plain && plain.features;
     if (feats && typeof feats === 'object') {
       const entries = typeof feats.entries === 'function'
         ? [...feats.entries()]
         : Object.entries(feats);
       for (const [k, v] of entries) {
         if (!k) continue;
-        // Support both { starter: true } and accidental nested shapes
-        const starter = v === true ? true : Boolean(v && (v.starter === true || v.starter === 'true' || v.starter === 1));
-        const standard = v === true ? true : Boolean(v && (v.standard === true || v.standard === 'true' || v.standard === 1));
-        const premium = v === true ? true : Boolean(v && (v.premium === true || v.premium === 'true' || v.premium === 1));
-        raw[k] = { starter, standard, premium };
+        raw[k] = coercePlanFlags(v);
       }
     }
     // Defaults first, DB/CEO values overwrite (CEO Plan Access is source of truth)
-    const base = { ...PlatformSettings.DEFAULT_FEATURES, ...raw };
+    const base = {};
+    for (const [k, v] of Object.entries(PlatformSettings.DEFAULT_FEATURES || {})) {
+      base[k] = coercePlanFlags(v);
+    }
+    for (const [k, v] of Object.entries(raw)) {
+      base[k] = coercePlanFlags(v);
+    }
     // Custom modules
-    for (const m of doc.customModules || []) {
-      if (m?.key) {
+    for (const m of (plain && plain.customModules) || []) {
+      if (m && m.key) {
         base[m.key] = {
           starter: Boolean(m.starter),
-          standard: Boolean(m.standard),
-          premium: Boolean(m.premium),
+          standard: m.standard !== false,
+          premium: m.premium !== false,
         };
         if (m.path) PATH_FEATURE[m.path] = m.key;
       }

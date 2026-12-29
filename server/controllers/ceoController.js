@@ -1078,20 +1078,26 @@ exports.updatePlatformSettings = async (req, res) => {
 
     if (body.features && typeof body.features === 'object') {
       const next = {};
-      // Start from defaults
+      // Start from defaults then apply CEO ticks (plain JSON only — no mongoose nested weirdness)
       for (const [k, v] of Object.entries(PlatformSettings.DEFAULT_FEATURES)) {
-        next[k] = { ...v };
-      }
-      for (const [k, v] of Object.entries(body.features)) {
-        if (!k || typeof v !== 'object') continue;
         next[k] = {
-          starter: Boolean(v.starter),
-          standard: Boolean(v.standard),
-          premium: Boolean(v.premium),
+          starter: Boolean(v && v.starter),
+          standard: Boolean(v && v.standard),
+          premium: Boolean(v && v.premium),
         };
       }
-      doc.features = next;
+      for (const [k, v] of Object.entries(body.features)) {
+        if (!k || v == null || typeof v !== 'object') continue;
+        next[String(k)] = {
+          starter: v.starter === true || v.starter === 'true' || v.starter === 1,
+          standard: v.standard === true || v.standard === 'true' || v.standard === 1,
+          premium: v.premium === true || v.premium === 'true' || v.premium === 1,
+        };
+      }
+      // Force plain object so Mongo stores exactly what CEO checked
+      doc.features = JSON.parse(JSON.stringify(next));
       doc.markModified('features');
+      doc.featuresRevision = Math.max(6, Number(doc.featuresRevision) || 0);
     }
 
     if (Array.isArray(body.customModules)) {
