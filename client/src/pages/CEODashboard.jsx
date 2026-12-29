@@ -2984,7 +2984,7 @@ Promo label</label>
                                             inputMode="numeric"
                                             placeholder="unlimited"
                                             className="w-24 px-2 py-1.5 rounded-lg border text-center text-sm"
-                                            style={{ borderColor: 'var(--app-border)', background: 'var(--app-input, #0f172a)', color: 'inherit' }}
+                                            style={{ borderColor: 'var(--app-border, #e2e8f0)', background: 'var(--app-card, #ffffff)', color: 'var(--app-text, #0f172a)' }}
                                             value={display}
                                             onChange={(e) => {
                                               const raw = e.target.value.trim()

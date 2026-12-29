@@ -329,8 +329,16 @@ exports.getInsights = async (req, res) => {
     const config = await getAiConfig();
     const planKey = effectivePlanKey(school.plan);
 
-    // Insights API is open to every authenticated school admin.
-    // CEO Plan Access still controls marketing/sidebar flags; do not 403 the dashboard cards.
+    // CEO Plan Access matrix — Starter can be on/off from CEO panel
+    if (!(await planAllowsAsync(school.plan, 'ai_insights'))) {
+      return res.status(403).json({
+        error: 'AI Insights is off for your plan. CEO can enable it under Plan Access.',
+        code: 'AI_PLAN',
+        locked: true,
+        feature: 'ai_insights',
+        currentPlan: school.plan,
+      });
+    }
     // Daily AI polish remains gated by AI Control quotas + token bag on ?refresh=1.
 
     const force = String(req.query.refresh || '') === '1';

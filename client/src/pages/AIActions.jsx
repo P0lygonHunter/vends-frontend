@@ -93,6 +93,12 @@ export default function AIActions() {
   }, [status])
 
   useEffect(() => { load() }, [load])
+  const [planUsage, setPlanUsage] = useState(null)
+  useEffect(() => {
+    axios.get(`${API_BASE_URL}/plan-usage`, { headers: h() })
+      .then((r) => setPlanUsage(r.data))
+      .catch(() => setPlanUsage(null))
+  }, [])
   useEffect(() => {
     if (focus === 'event' || focus === 'teacher') {
       setTypeFilter(focus === 'teacher' ? 'teacher_message' : 'event_notice')
@@ -1286,10 +1292,41 @@ export default function AIActions() {
           <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Generate monthly reports</button>
         </div>
         <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons. On each pending draft use <strong>AI Polish</strong> (uses token budget), then Approve &amp; send.</p>
-        {usage && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Generates today (all 4 buttons)</div><div className="font-bold">{usage.generates}/{usage.generateLimit}</div></div>
-            <div className="rounded-xl p-3 bg-white border text-sm"><div className="text-xs text-slate-500">Token budget (AI Polish / Ask AI / Insights — not the 4 Generate buttons)</div><div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div></div>
+        {(usage || planUsage) && (
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
+            {usage && (
+              <>
+                <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
+                  <div className="text-xs opacity-60">AI templates today</div>
+                  <div className="font-bold">{usage.generates}/{usage.generateLimit}</div>
+                  <div className="text-[10px] opacity-50 mt-0.5">Fee / absence / weekly / monthly</div>
+                </div>
+                <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
+                  <div className="text-xs opacity-60">Token bag today</div>
+                  <div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div>
+                  <div className="text-[10px] opacity-50 mt-0.5">AI Polish · Ask AI · Insights refresh</div>
+                </div>
+              </>
+            )}
+            {planUsage?.usage && (
+              <>
+                {['test_generator', 'date_sheet', 'result_card'].map((key) => {
+                  const u = planUsage.usage[key]
+                  if (!u) return null
+                  const label = key === 'test_generator' ? 'Tests this month' : key === 'date_sheet' ? 'Date sheets this month' : 'Result cards this term'
+                  const lim = u.unlimited ? '∞' : (u.limit ?? '—')
+                  return (
+                    <div key={key} className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
+                      <div className="text-xs opacity-60">{label}</div>
+                      <div className="font-bold">{u.used ?? 0}/{lim}</div>
+                      {!u.unlimited && u.remaining != null && (
+                        <div className="text-[10px] opacity-50 mt-0.5">{u.remaining} left</div>
+                      )}
+                    </div>
+                  )
+                })}
+              </>
+            )}
             <div className="rounded-xl p-3 bg-white border md:col-span-2 text-sm space-y-2">
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.autoApproveTemplates} onChange={(e) => saveSettings({ autoApproveTemplates: e.target.checked })} /> Auto-approve templates only (no AI)</label>
               <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.dailyAbsenceEnabled} onChange={(e) => saveSettings({ dailyAbsenceEnabled: e.target.checked })} /> Daily absence drafts enabled (schedule hour)</label>

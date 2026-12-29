@@ -72,17 +72,47 @@ export default function Dashboard() {
           setPlan(res.data.school.plan)
           try { localStorage.setItem('plan', res.data.school.plan) } catch (_) {}
         }
-        if (res.data?.planFeatures) setPlanFeatures(res.data.planFeatures)
+        if (res.data?.planFeatures) {
+          setPlanFeatures(res.data.planFeatures)
+          // Re-apply CEO Plan Access for Insights after features load
+          fetchInsights(false, null, res.data.planFeatures)
+        }
       }).catch(() => {})
     }
   }, [])
 
-  const fetchInsights = async (refresh = false, statsOverride = null) => {
+  const fetchInsights = async (refresh = false, statsOverride = null, featuresOverride = null) => {
+    const feats = featuresOverride != null ? featuresOverride : planFeatures
+    // CEO turned Insights off for this plan
+    if (feats != null && !planAllows(plan, 'ai_insights', feats)) {
+      setAiCards([])
+      setAiMeta({
+        loading: false,
+        locked: true,
+        error: 'AI Insights is off for your plan. CEO can enable it under Plan Access.',
+        quota: null,
+        source: null,
+        gateway: false,
+      })
+      return
+    }
     setAiMeta((m) => ({ ...m, loading: true, error: '' }))
     try {
       const res = await axios.get(`${API_BASE_URL}/ai/insights${refresh ? '?refresh=1' : ''}`, {
         timeout: 25000,
       })
+      if (res.data?.locked || res.data?.code === 'AI_PLAN') {
+        setAiCards([])
+        setAiMeta({
+          loading: false,
+          locked: true,
+          error: res.data.error || 'AI Insights is off for your plan.',
+          quota: res.data.quota || null,
+          source: null,
+          gateway: false,
+        })
+        return
+      }
       const cards = Array.isArray(res.data?.cards) ? res.data.cards : []
       if (cards.length) {
         setAiCards(cards)
@@ -96,7 +126,6 @@ export default function Dashboard() {
         })
         return
       }
-      // Empty cards from API — fill from local stats
       setAiCards(buildLocalInsightCards(statsOverride || stats))
       setAiMeta({
         loading: false,
@@ -107,7 +136,21 @@ export default function Dashboard() {
         gateway: false,
       })
     } catch (err) {
-      // Never block the dashboard: show local rule-based cards from current stats
+      const code = err.response?.data?.code
+      const locked = code === 'AI_PLAN' || err.response?.data?.locked
+      if (locked) {
+        setAiCards([])
+        setAiMeta({
+          loading: false,
+          locked: true,
+          error: err.response?.data?.error || 'AI Insights is off for your plan.',
+          quota: null,
+          source: null,
+          gateway: false,
+        })
+        return
+      }
+      // Network / other errors: still show local cards so dashboard is not empty
       console.warn('[insights]', err.response?.status, err.response?.data?.error || err.message)
       setAiCards(buildLocalInsightCards(statsOverride || stats))
       setAiMeta({
@@ -176,9 +219,9 @@ export default function Dashboard() {
   const colors = ['#0284c7','#ef4444','#10b981','#f59e0b','#7c3aed']
 
   const canAskAi = planAllows(plan, 'ai_ask', planFeatures)
-  // Always allow Insights UI; only lock when API explicitly returns locked
-  const canInsights = true
-  const aiLockedUi = Boolean(aiMeta.locked)
+  // CEO Plan Access: ai_insights off → locked. Until planFeatures loads, don't force-lock.
+  const canInsights = planFeatures == null ? true : planAllows(plan, 'ai_insights', planFeatures)
+  const aiLockedUi = Boolean(aiMeta.locked) || (planFeatures != null && !canInsights)
 
   const statusStyle = (status) => {
     if (status === 'On Leave') return { background: '#fffbeb', color: '#d97706' }
