@@ -125,27 +125,35 @@ PlatformSettingsSchema.statics.getOrCreate = async function getOrCreate() {
     });
     return doc;
   }
-  // One-time open exams / date sheet / result / test gen / AI for Starter
-  // REV 5: re-apply AI open on Starter (production DB may still have starter:false from old main defaults)
-  const REV = 5;
+  // REV 5: opened exams/generators/AI on Starter once
+  // REV 7: repair — production still denied AI Actions on Starter while CEO UI showed it on.
+  //         Force ai_actions on for all plans once; Ask AI / Insights left as CEO last saved.
+  const REV = 7;
   if (Number(doc.featuresRevision || 0) < REV) {
-    const openStarter = ['exams', 'test_generator', 'date_sheet', 'result_card', 'ai_actions', 'ai_ask', 'ai_insights'];
-    const feats = { ...(doc.features && typeof doc.features === 'object' ? Object.fromEntries(
-      typeof doc.features.entries === 'function' ? doc.features.entries() : Object.entries(doc.features)
-    ) : {}) };
-    for (const k of openStarter) {
-      const cur = feats[k] || { starter: false, standard: true, premium: true };
+    const featsSrc = doc.features && typeof doc.features === 'object'
+      ? (typeof doc.features.entries === 'function'
+          ? Object.fromEntries(doc.features.entries())
+          : { ...doc.features })
+      : {};
+    const feats = {};
+    for (const [k, v] of Object.entries(DEFAULT_FEATURES)) {
       feats[k] = {
-        starter: true,
-        standard: cur.standard !== false,
-        premium: cur.premium !== false,
+        starter: Boolean(v && v.starter),
+        standard: Boolean(v && v.standard),
+        premium: Boolean(v && v.premium),
       };
     }
-    // Always merge known defaults so missing keys do not fall back to locked legacy values
-    for (const [k, v] of Object.entries(DEFAULT_FEATURES)) {
-      if (!feats[k]) feats[k] = { ...v };
+    for (const [k, v] of Object.entries(featsSrc)) {
+      if (!v || typeof v !== 'object') continue;
+      feats[k] = {
+        starter: v.starter === true || v.starter === 'true' || v.starter === 1,
+        standard: v.standard === true || v.standard === 'true' || v.standard === 1,
+        premium: v.premium === true || v.premium === 'true' || v.premium === 1,
+      };
     }
-    doc.features = feats;
+    // One-time repair: AI Actions must be usable on Starter (CEO can uncheck + Save later)
+    feats.ai_actions = { starter: true, standard: true, premium: true };
+    doc.features = JSON.parse(JSON.stringify(feats));
     doc.featuresRevision = REV;
     doc.markModified('features');
     await doc.save();

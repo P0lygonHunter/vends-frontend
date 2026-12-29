@@ -93,11 +93,28 @@ app.get('/api/health', async (req, res) => {
     const connectDB = require('./config/db');
     await connectDB();
     const state = mongoose.connection.readyState;
+    let planAccess = null;
+    try {
+      const { loadFeatureMatrix, invalidateFeatureCache } = require('./config/moduleAccess');
+      invalidateFeatureCache();
+      const map = await loadFeatureMatrix();
+      const PlatformSettings = require('./models/PlatformSettings');
+      const doc = await PlatformSettings.findOne({ key: 'platform' }).select('featuresRevision').lean();
+      planAccess = {
+        featuresRevision: doc ? Number(doc.featuresRevision) || 0 : null,
+        ai_actions: map.ai_actions || null,
+        ai_ask: map.ai_ask || null,
+        ai_insights: map.ai_insights || null,
+      };
+    } catch (e) {
+      planAccess = { error: e.message };
+    }
     res.status(200).json({
       ok: true,
       service: 'synapse-educore',
       db: state === 1 ? 'connected' : state,
       ts: new Date().toISOString(),
+      planAccess,
     });
   } catch (err) {
     res.status(503).json({ ok: false, error: 'unhealthy', detail: err.message });

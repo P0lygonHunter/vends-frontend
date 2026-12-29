@@ -113,21 +113,34 @@ export default function AIActions() {
         monthly: res.data.templates.monthly || '',
       })
       // Only show upgrade banner when server says locked (CEO matrix off for this plan)
-      if (res.data.locked) {
+      // Banner only if school planFeatures explicitly deny AI Actions (CEO matrix).
+      // Ignore server locked flag when client matrix says allowed (avoids stale/wrong 403 copy).
+      const deniedByPlan = planFeatures != null && planFeatures.ai_actions === false
+      if (deniedByPlan) {
         setMsg('This feature is not included in your current plan. Upgrade from Subscription.')
       } else {
         setMsg('')
       }
     } catch (err) {
       const data = err.response?.data
-      setMsg(data?.error || 'Failed to load drafts. Please try again.')
-      if (data?.code === 'AI_ACTIONS_LOCKED' || data?.code === 'PLAN_REQUIRED') {
-        setActions([])
+      const deniedByPlan = planFeatures != null && planFeatures.ai_actions === false
+      if (deniedByPlan || data?.code === 'AI_ACTIONS_LOCKED' || data?.code === 'PLAN_REQUIRED') {
+        if (deniedByPlan) {
+          setMsg('This feature is not included in your current plan. Upgrade from Subscription.')
+        } else if (planFeatures != null && planFeatures.ai_actions === true) {
+          // CEO matrix allows — do not show upgrade banner for transient/old API errors
+          setMsg('')
+        } else {
+          setMsg(data?.error || 'Failed to load drafts. Please try again.')
+        }
+        if (data?.code === 'AI_ACTIONS_LOCKED' || data?.code === 'PLAN_REQUIRED') setActions([])
+      } else {
+        setMsg(data?.error || 'Failed to load drafts. Please try again.')
       }
     } finally {
       setLoading(false)
     }
-  }, [status])
+  }, [status, planFeatures])
 
   useEffect(() => { load() }, [load])
   const [planUsage, setPlanUsage] = useState(null)
