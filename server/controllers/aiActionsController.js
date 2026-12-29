@@ -489,11 +489,27 @@ exports.generateActions = async (req, res) => {
 exports.listActions = async (req, res) => {
   try {
     const schoolId = req.auth.schoolId;
+    const school = await School.findById(schoolId).select('aiActionUsageDate aiActionGenerateCount aiActionTokensUsed aiTokenBagDate aiTokenBagUsed plan aiActionSettings messageTemplates');
+    if (!school) return res.status(404).json({ error: 'School not found' });
+
+    // CEO Plan Access is source of truth — same matrix as Plan Access page
+    if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
+      const { minPlanForFeature } = require('../config/moduleAccess');
+      const need = minPlanForFeature('ai_actions');
+      return res.status(403).json({
+        error: `AI Actions is not enabled for your plan. It requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher (or CEO can open it under Plan Access).`,
+        code: 'AI_ACTIONS_LOCKED',
+        locked: true,
+        feature: 'ai_actions',
+        requiredPlan: need,
+        currentPlan: school.plan,
+      });
+    }
+
     const status = req.query.status || 'pending';
     const filter = { schoolId };
     if (status !== 'all') filter.status = status;
     const list = await AiActionDraft.find(filter).sort({ createdAt: -1 }).limit(200).lean();
-    const school = await School.findById(schoolId).select('aiActionUsageDate aiActionGenerateCount aiActionTokensUsed aiTokenBagDate aiTokenBagUsed plan aiActionSettings messageTemplates');
     const today = utcDateKey();
     res.json({
       actions: list,

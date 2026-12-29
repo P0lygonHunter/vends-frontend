@@ -12,6 +12,8 @@ import {
   sendToParentContact,
   resolveAndSendToParent,
 } from '../utils/seParentMatch'
+import { planAllows } from '../utils/planAccess'
+import { fetchSchoolInfo } from '../services/schoolApi'
 
 const tabs = ['pending', 'sent', 'rejected', 'failed', 'all']
 
@@ -64,6 +66,9 @@ export default function AIActions() {
   const [dsClassFilter, setDsClassFilter] = useState('all')
   /** Date sheet recipient picker (classes + teachers + SE counts) */
   const [dsPick, setDsPick] = useState(null) // { action, loading, classRows, teacherRows, sending, result }
+  const [planFeatures, setPlanFeatures] = useState(null)
+  const [schoolPlan, setSchoolPlan] = useState(null)
+  const [planReady, setPlanReady] = useState(false)
 
   const focusHint =
     focus === 'fee'
@@ -73,8 +78,30 @@ export default function AIActions() {
         : ''
   const h = () => ({ Authorization: `Bearer ${localStorage.getItem('authToken')}` })
 
+  useEffect(() => {
+    const schoolId = localStorage.getItem('schoolId')
+    if (!schoolId) {
+      setPlanReady(true)
+      return
+    }
+    fetchSchoolInfo(schoolId)
+      .then((res) => {
+        if (res.data?.planFeatures) setPlanFeatures(res.data.planFeatures)
+        if (res.data?.school?.plan) setSchoolPlan(res.data.school.plan)
+        else if (res.data?.effectivePlan) setSchoolPlan(res.data.effectivePlan)
+      })
+      .catch(() => {})
+      .finally(() => setPlanReady(true))
+  }, [])
+
+  const aiActionsAllowed = planFeatures == null
+    ? true
+    : planAllows(schoolPlan || 'starter', 'ai_actions', planFeatures)
+
+
   const load = useCallback(async () => {
     setLoading(true)
+    setMsg('')
     try {
       const res = await axios.get(`${API_BASE_URL}/ai/actions`, { params: { status }, headers: h() })
       setActions(res.data.actions || [])
@@ -86,7 +113,13 @@ export default function AIActions() {
         monthly: res.data.templates.monthly || '',
       })
     } catch (err) {
-      setMsg(err.response?.data?.error || 'Failed to load')
+      const data = err.response?.data
+      if (data?.code === 'AI_ACTIONS_LOCKED' || data?.locked || data?.code === 'PLAN_REQUIRED') {
+        setMsg(data.error || 'AI Actions is locked on your plan.')
+        setActions([])
+      } else {
+        setMsg(data?.error || 'Failed to load')
+      }
     } finally {
       setLoading(false)
     }
@@ -1281,6 +1314,16 @@ export default function AIActions() {
 
   return (
     <PageLayout title="AI Actions">
+      {planReady && !aiActionsAllowed && (
+        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>AI Actions is locked on your plan.</strong>{' '}
+          This feature requires a higher plan, or the platform admin can enable it under <em>CEO → Plan Access</em>.
+          <div className="mt-2">
+            <a href="/subscription" className="text-sky-700 font-semibold underline">Open Subscription</a>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-6xl mx-auto">
         <p className="text-sm mb-4" style={{ color: '#64748b' }}>
           Use the coloured buttons to <strong>generate drafts</strong> (fee, absence, weekly, monthly). Drafts stay <strong>Pending</strong> until you approve — then they send via SE Community chat. Scheduled jobs only create drafts; they never auto-send.

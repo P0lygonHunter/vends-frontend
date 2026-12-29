@@ -218,10 +218,10 @@ export default function Dashboard() {
 
   const colors = ['#0284c7','#ef4444','#10b981','#f59e0b','#7c3aed']
 
-  const canAskAi = planAllows(plan, 'ai_ask', planFeatures)
-  // CEO Plan Access: ai_insights off → locked. Until planFeatures loads, don't force-lock.
-  const canInsights = planFeatures == null ? true : planAllows(plan, 'ai_insights', planFeatures)
-  const aiLockedUi = Boolean(aiMeta.locked) || (planFeatures != null && !canInsights)
+  const canAskAi = planFeatures == null ? false : planAllows(plan, 'ai_ask', planFeatures)
+  // CEO Plan Access: until planFeatures loads, keep Insights collapsed (avoid flash of locked content)
+  const canInsights = planFeatures == null ? false : planAllows(plan, 'ai_insights', planFeatures)
+  const aiLockedUi = Boolean(aiMeta.locked) || !canInsights
 
   const statusStyle = (status) => {
     if (status === 'On Leave') return { background: '#fffbeb', color: '#d97706' }
@@ -325,6 +325,8 @@ export default function Dashboard() {
               </div>
             )}
 
+            {/* Cards only when CEO Plan Access allows Insights for this plan */}
+            {canInsights && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
               {(aiMeta.loading ? [1, 2, 3] : (aiCards.length ? aiCards : [null, null, null])).map((c, i) => (
                 <div key={c?.id || i} className="rounded-2xl border p-5 shadow-sm" style={{background:'var(--app-card)', borderColor:'var(--app-border)', color:'var(--app-text)'}}>
@@ -356,6 +358,8 @@ export default function Dashboard() {
                 </div>
               ))}
             </div>
+
+            )}
 
             {!aiLockedUi && (
             <div className="flex justify-end mb-4">
