@@ -2868,8 +2868,9 @@ Promo label</label>
                   <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
                     <h3 className="font-bold text-lg mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Plan Access — modules</h3>
                     <p className="text-sm mb-4" style={{ color: '#64748b' }}>
-                      Checked = available on that plan. AI modules are locked on Starter by default.
+                      Checked = available on that plan. You control every module per plan (including Starter) — tick/untick and Save.
                       Communication: <strong>chat</strong> = Messages tab, <strong>broadcast</strong> = Broadcast tab (independent).
+                      AI quotas (Insights / day, generates, token bag) are set under <strong>AI Control</strong>.
                     </p>
                     {planAccessMsg && (
                       <div className="mb-4 text-sm px-3 py-2 rounded-xl" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{planAccessMsg}</div>
