@@ -107,21 +107,23 @@ async function loadFeatureMatrix() {
   try {
     const PlatformSettings = require('../models/PlatformSettings');
     const doc = await PlatformSettings.getOrCreate();
+    const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
     let raw = {};
-    if (doc.features && typeof doc.features === 'object') {
-      const entries = typeof doc.features.entries === 'function'
-        ? [...doc.features.entries()]
-        : Object.entries(doc.features);
+    const feats = plain.features;
+    if (feats && typeof feats === 'object') {
+      const entries = typeof feats.entries === 'function'
+        ? [...feats.entries()]
+        : Object.entries(feats);
       for (const [k, v] of entries) {
         if (!k) continue;
-        raw[k] = {
-          starter: Boolean(v?.starter),
-          standard: Boolean(v?.standard),
-          premium: Boolean(v?.premium),
-        };
+        // Support both { starter: true } and accidental nested shapes
+        const starter = v === true ? true : Boolean(v && (v.starter === true || v.starter === 'true' || v.starter === 1));
+        const standard = v === true ? true : Boolean(v && (v.standard === true || v.standard === 'true' || v.standard === 1));
+        const premium = v === true ? true : Boolean(v && (v.premium === true || v.premium === 'true' || v.premium === 1));
+        raw[k] = { starter, standard, premium };
       }
     }
-    // Ensure defaults for known keys
+    // Defaults first, DB/CEO values overwrite (CEO Plan Access is source of truth)
     const base = { ...PlatformSettings.DEFAULT_FEATURES, ...raw };
     // Custom modules
     for (const m of doc.customModules || []) {

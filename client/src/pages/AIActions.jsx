@@ -115,7 +115,11 @@ export default function AIActions() {
     } catch (err) {
       const data = err.response?.data
       if (data?.code === 'AI_ACTIONS_LOCKED' || data?.locked || data?.code === 'PLAN_REQUIRED') {
-        setMsg(data.error || 'AI Actions is locked on your plan.')
+        // Prefer CEO matrix message; avoid stale "Upgrade to Standard" when Plan Access has Starter on
+        setMsg(
+          data.error
+          || 'AI Actions is off for your plan in CEO → Plan Access. Enable AI Actions for your plan and Save.'
+        )
         setActions([])
       } else {
         setMsg(data?.error || 'Failed to load')

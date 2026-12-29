@@ -217,8 +217,12 @@ export default function ExamsResults() {
           <button
             type="button"
             onClick={backToSets}
-            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold border bg-white"
-            style={{ borderColor: '#e2e8f0', color: '#0f172a' }}
+            className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold border"
+            style={{
+              borderColor: 'var(--app-border)',
+              color: 'var(--app-text)',
+              background: 'var(--app-card)',
+            }}
           >
             <ArrowLeft size={16} /> Back to Exams & Results
           </button>

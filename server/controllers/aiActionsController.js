@@ -494,10 +494,11 @@ exports.listActions = async (req, res) => {
 
     // CEO Plan Access is source of truth — same matrix as Plan Access page
     if (!(await planAllowsAsync(school.plan, 'ai_actions'))) {
-      const { minPlanForFeature } = require('../config/moduleAccess');
+      const { minPlanForFeature, effectivePlanKey } = require('../config/moduleAccess');
       const need = minPlanForFeature('ai_actions');
+      const planKey = effectivePlanKey(school.plan);
       return res.status(403).json({
-        error: `AI Actions is not enabled for your plan. It requires the ${need.charAt(0).toUpperCase() + need.slice(1)} plan or higher (or CEO can open it under Plan Access).`,
+        error: `AI Actions is off for the ${planKey} plan in CEO → Plan Access. Enable the ${planKey} checkbox for AI Actions and click Save, or upgrade if your plan should not include it.`,
         code: 'AI_ACTIONS_LOCKED',
         locked: true,
         feature: 'ai_actions',
