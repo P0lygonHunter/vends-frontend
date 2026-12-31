@@ -39,6 +39,7 @@ require('./models/EmailOtp');
 require('./models/Pricing');
 require('./models/AiPlatformConfig');
 require('./models/AiActionDraft');
+require('./models/PlanUsage');
 
 // Initialize app
 const app = express();

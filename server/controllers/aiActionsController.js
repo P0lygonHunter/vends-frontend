@@ -500,17 +500,22 @@ exports.listActions = async (req, res) => {
     const list = await AiActionDraft.find(filter).sort({ createdAt: -1 }).limit(200).lean();
     const today = utcDateKey();
     const allowed = await planAllowsAsync(school.plan, 'ai_actions');
+    let planUsageSummary = null;
+    try {
+      const planUsage = require('../services/planUsageService');
+      planUsageSummary = await planUsage.getUsageSummary(school);
+    } catch (_) {}
     res.json({
       actions: list,
       usage: {
-        generates: school?.aiActionUsageDate === today ? school.aiActionGenerateCount : 0,
+        generates: school?.aiActionUsageDate === today ? (Number(school.aiActionGenerateCount) || 0) : 0,
         generateLimit: generateLimitForPlan(school?.plan, await getAiConfig()),
-        tokensUsed: school?.aiTokenBagDate === today ? school.aiTokenBagUsed : 0,
+        tokensUsed: school?.aiTokenBagDate === today ? (Number(school.aiTokenBagUsed) || 0) : 0,
         tokenBudget: tokenBagLimit(await getAiConfig(), school),
       },
+      planUsage: planUsageSummary,
       settings: school?.aiActionSettings || {},
       templates: school?.messageTemplates || {},
-      // Client may show upgrade CTA when false; does not block reading the list
       locked: !allowed,
       feature: 'ai_actions',
       currentPlan: school.plan,

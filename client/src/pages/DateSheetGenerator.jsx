@@ -427,9 +427,6 @@ export default function DateSheetGenerator() {
     <div className="flex min-h-screen" style={{ background: '#f8fafc', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className="no-print">
         <Sidebar />
-        <div className="fixed bottom-4 right-4 z-40">
-          <PlanUsageBadge metric="date_sheet" label="Date sheets this month" />
-        </div>
       </div>
       <style>{`
         @media print {
@@ -477,6 +474,9 @@ export default function DateSheetGenerator() {
         className="app-main"
         style={{ flex: 1, minWidth: 0, padding: '24px', boxSizing: 'border-box', overflowX: 'hidden', overflowY: 'auto' }}
       >
+        <div className="no-print" style={{ marginBottom: 12 }}>
+          <PlanUsageBadge metric="date_sheet" label="Date sheets this month" />
+        </div>
         <div className="no-print mb-6 flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-slate-900" style={{ fontFamily: 'Syne, sans-serif' }}>

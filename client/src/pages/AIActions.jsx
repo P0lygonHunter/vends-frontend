@@ -105,7 +105,13 @@ export default function AIActions() {
     try {
       const res = await axios.get(`${API_BASE_URL}/ai/actions`, { params: { status }, headers: h() })
       setActions(res.data.actions || [])
-      setUsage(res.data.usage || null)
+      const u = res.data.usage
+      setUsage({
+        generates: Number(u?.generates) || 0,
+        generateLimit: Number(u?.generateLimit) || 0,
+        tokensUsed: Number(u?.tokensUsed) || 0,
+        tokenBudget: Number(u?.tokenBudget) || 0,
+      })
       setSettings(res.data.settings || {})
       if (res.data.templates) setTemplates({
         absence: res.data.templates.absence || '',
@@ -147,14 +153,13 @@ export default function AIActions() {
     axios.get(`${API_BASE_URL}/ai/usage`, { headers: h() })
       .then((r) => {
         const u = r.data?.usage
-        if (u && (u.generateLimit != null || u.tokenBudget != null)) {
-          setUsage((prev) => prev || {
-            generates: u.generates ?? 0,
-            generateLimit: u.generateLimit ?? 0,
-            tokensUsed: u.tokensUsed ?? 0,
-            tokenBudget: u.tokenBudget ?? 0,
-          })
-        }
+        if (!u) return
+        setUsage((prev) => ({
+          generates: Number(prev?.generates ?? u.generates) || 0,
+          generateLimit: Number(u.generateLimit ?? prev?.generateLimit) || 0,
+          tokensUsed: Number(u.tokensUsed ?? prev?.tokensUsed) || 0,
+          tokenBudget: Number(u.tokenBudget ?? prev?.tokenBudget) || 0,
+        }))
       })
       .catch(() => {})
   }, [])
@@ -1366,12 +1371,12 @@ export default function AIActions() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
             <div className="text-xs opacity-60">AI templates today</div>
-            <div className="font-bold">{usage ? `${usage.generates}/${usage.generateLimit}` : '—'}</div>
+            <div className="font-bold">{usage ? `${usage.generates}/${usage.generateLimit || '—'}` : '…'}</div>
             <div className="text-[10px] opacity-50 mt-0.5">Fee · absence · weekly · monthly</div>
           </div>
           <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
             <div className="text-xs opacity-60">Token bag today</div>
-            <div className="font-bold">{usage ? `${usage.tokensUsed}/${usage.tokenBudget}` : '—'}</div>
+            <div className="font-bold">{usage ? `${usage.tokensUsed}/${usage.tokenBudget || '—'}` : '…'}</div>
             <div className="text-[10px] opacity-50 mt-0.5">AI Polish · Ask AI · Insights refresh</div>
           </div>
           <div className="rounded-xl p-3 border md:col-span-2 text-sm space-y-2" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>

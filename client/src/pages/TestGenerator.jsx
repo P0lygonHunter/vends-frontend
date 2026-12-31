@@ -240,9 +240,6 @@ return (
         {/* Fixed sidebar (drawer on mobile via Sidebar component) */}
         <div className="no-print">
           <Sidebar />
-        <div className="fixed bottom-4 right-4 z-40">
-          <PlanUsageBadge metric="test_generator" label="Tests this month" />
-        </div>
         </div>
 
         <style>{`
@@ -276,6 +273,9 @@ return (
 
         {/* Main Workspace - Controlled sizing layout */}
         <div className="sheet-container app-main" style={{ flexGrow: 1, padding: '20px', boxSizing: 'border-box', overflowY: 'auto', width: '100%', maxWidth: '100%' }}>
+          <div className="no-print" style={{ marginBottom: 12 }}>
+            <PlanUsageBadge metric="test_generator" label="Tests this month" />
+          </div>
             
             {readOnly && (
               <div className="no-print" style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '10px 14px', marginBottom: 14, textAlign: 'center', fontSize: 13, fontWeight: 600, color: '#92400e' }}>

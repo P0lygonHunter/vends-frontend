@@ -323,11 +323,11 @@ const sendResultToParent = async () => {
           }
         }
       `}</style>
-      <div className="no-print"><Sidebar />
-        <div className="fixed bottom-4 right-4 z-40">
-          <PlanUsageBadge metric="result_card" label="Result cards this term" />
-        </div></div>
+      <div className="no-print"><Sidebar /></div>
       <div className="main-workspace app-main" style={{ flex: 1, padding: '24px' }}>
+        <div className="no-print" style={{ marginBottom: 12 }}>
+          <PlanUsageBadge metric="result_card" label="Result cards this term" />
+        </div>
         {readOnly && (
           <div className="no-print" style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '10px 14px', marginBottom: 14, textAlign: 'center', fontSize: 13, fontWeight: 600, color: '#92400e' }}>
             Plan ended — read-only: load a previously saved result and print. New edits and saves are locked.
