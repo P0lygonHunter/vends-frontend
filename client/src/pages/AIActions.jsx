@@ -143,12 +143,22 @@ export default function AIActions() {
   }, [status, planFeatures])
 
   useEffect(() => { load() }, [load])
-  const [planUsage, setPlanUsage] = useState(null)
   useEffect(() => {
-    axios.get(`${API_BASE_URL}/plan-usage`, { headers: h() })
-      .then((r) => setPlanUsage(r.data))
-      .catch(() => setPlanUsage(null))
+    axios.get(`${API_BASE_URL}/ai/usage`, { headers: h() })
+      .then((r) => {
+        const u = r.data?.usage
+        if (u && (u.generateLimit != null || u.tokenBudget != null)) {
+          setUsage((prev) => prev || {
+            generates: u.generates ?? 0,
+            generateLimit: u.generateLimit ?? 0,
+            tokensUsed: u.tokensUsed ?? 0,
+            tokenBudget: u.tokenBudget ?? 0,
+          })
+        }
+      })
+      .catch(() => {})
   }, [])
+  // Module monthly limits (tests / date sheets / results) are shown on their own pages.
   useEffect(() => {
     if (focus === 'event' || focus === 'teacher') {
       setTypeFilter(focus === 'teacher' ? 'teacher_message' : 'event_notice')
@@ -1352,50 +1362,26 @@ export default function AIActions() {
           <button type="button" disabled={busy} onClick={monthly} className="px-4 py-2 rounded-xl text-sm font-bold text-white" style={{ background: '#059669' }}>Generate monthly reports</button>
         </div>
         <p className="text-xs text-slate-500 mb-3">Generates today counts all four generate buttons. On each pending draft use <strong>AI Polish</strong> (uses token budget), then Approve &amp; send.</p>
-        {(usage || planUsage) && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-4">
-            {usage && (
-              <>
-                <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
-                  <div className="text-xs opacity-60">AI templates today</div>
-                  <div className="font-bold">{usage.generates}/{usage.generateLimit}</div>
-                  <div className="text-[10px] opacity-50 mt-0.5">Fee / absence / weekly / monthly</div>
-                </div>
-                <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
-                  <div className="text-xs opacity-60">Token bag today</div>
-                  <div className="font-bold">{usage.tokensUsed}/{usage.tokenBudget}</div>
-                  <div className="text-[10px] opacity-50 mt-0.5">AI Polish · Ask AI · Insights refresh</div>
-                </div>
-              </>
-            )}
-            {planUsage?.usage && (
-              <>
-                {['test_generator', 'date_sheet', 'result_card'].map((key) => {
-                  const u = planUsage.usage[key]
-                  if (!u) return null
-                  const label = key === 'test_generator' ? 'Tests this month' : key === 'date_sheet' ? 'Date sheets this month' : 'Result cards this term'
-                  const lim = u.unlimited ? '∞' : (u.limit ?? '—')
-                  return (
-                    <div key={key} className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
-                      <div className="text-xs opacity-60">{label}</div>
-                      <div className="font-bold">{u.used ?? 0}/{lim}</div>
-                      {!u.unlimited && u.remaining != null && (
-                        <div className="text-[10px] opacity-50 mt-0.5">{u.remaining} left</div>
-                      )}
-                    </div>
-                  )
-                })}
-              </>
-            )}
-            <div className="rounded-xl p-3 bg-white border md:col-span-2 text-sm space-y-2">
-              <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.autoApproveTemplates} onChange={(e) => saveSettings({ autoApproveTemplates: e.target.checked })} /> Auto-approve templates only (no AI)</label>
-              <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.dailyAbsenceEnabled} onChange={(e) => saveSettings({ dailyAbsenceEnabled: e.target.checked })} /> Daily absence drafts enabled (schedule hour)</label>
-              <div className="flex items-center gap-2 text-xs">Hour (0–23): <input type="number" min={0} max={23} value={settings.dailyAbsenceHour ?? 9} onChange={(e) => saveSettings({ dailyAbsenceHour: Number(e.target.value) })} className="w-16 border rounded px-1" /></div>
-              <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.monthlyReportEnabled} onChange={(e) => saveSettings({ monthlyReportEnabled: e.target.checked })} /> Monthly attendance reports enabled</label>
-              <div className="flex flex-wrap gap-2 text-xs">Day of month: <input type="number" min={1} max={28} value={settings.monthlyReportDay ?? 1} onChange={(e) => saveSettings({ monthlyReportDay: Number(e.target.value) })} className="w-16 border rounded px-1" /> Hour: <input type="number" min={0} max={23} value={settings.monthlyReportHour ?? 10} onChange={(e) => saveSettings({ monthlyReportHour: Number(e.target.value) })} className="w-16 border rounded px-1" /></div>
-            </div>
+        {/* Usage: only AI Actions templates + token bag (other modules show their own limits) */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
+          <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
+            <div className="text-xs opacity-60">AI templates today</div>
+            <div className="font-bold">{usage ? `${usage.generates}/${usage.generateLimit}` : '—'}</div>
+            <div className="text-[10px] opacity-50 mt-0.5">Fee · absence · weekly · monthly</div>
           </div>
-        )}
+          <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
+            <div className="text-xs opacity-60">Token bag today</div>
+            <div className="font-bold">{usage ? `${usage.tokensUsed}/${usage.tokenBudget}` : '—'}</div>
+            <div className="text-[10px] opacity-50 mt-0.5">AI Polish · Ask AI · Insights refresh</div>
+          </div>
+          <div className="rounded-xl p-3 border md:col-span-2 text-sm space-y-2" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
+            <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.autoApproveTemplates} onChange={(e) => saveSettings({ autoApproveTemplates: e.target.checked })} /> Auto-approve templates only (no AI)</label>
+            <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.dailyAbsenceEnabled} onChange={(e) => saveSettings({ dailyAbsenceEnabled: e.target.checked })} /> Daily absence drafts enabled (schedule hour)</label>
+            <div className="flex items-center gap-2 text-xs">Hour (0–23): <input type="number" min={0} max={23} value={settings.dailyAbsenceHour ?? 9} onChange={(e) => saveSettings({ dailyAbsenceHour: Number(e.target.value) })} className="w-16 border rounded px-1" style={{ background: 'var(--app-card)', color: 'inherit', borderColor: 'var(--app-border)' }} /></div>
+            <label className="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked={!!settings.monthlyReportEnabled} onChange={(e) => saveSettings({ monthlyReportEnabled: e.target.checked })} /> Monthly attendance reports enabled</label>
+            <div className="flex flex-wrap gap-2 text-xs">Day of month: <input type="number" min={1} max={28} value={settings.monthlyReportDay ?? 1} onChange={(e) => saveSettings({ monthlyReportDay: Number(e.target.value) })} className="w-16 border rounded px-1" style={{ background: 'var(--app-card)', color: 'inherit', borderColor: 'var(--app-border)' }} /> Hour: <input type="number" min={0} max={23} value={settings.monthlyReportHour ?? 10} onChange={(e) => saveSettings({ monthlyReportHour: Number(e.target.value) })} className="w-16 border rounded px-1" style={{ background: 'var(--app-card)', color: 'inherit', borderColor: 'var(--app-border)' }} /></div>
+          </div>
+        </div>
         {focusHint && <div className="mb-4 px-4 py-3 rounded-xl text-sm" style={{ background: '#ecfdf5', color: '#065f46' }}>{focusHint}</div>}
 
         <div className="bg-white rounded-2xl border p-4 mb-4" style={{ borderColor: '#e2e8f0' }}>

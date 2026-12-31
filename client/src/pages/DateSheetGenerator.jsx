@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import API_BASE_URL from '../config/api'
 import Sidebar from '../components/Sidebar'
+import PlanUsageBadge from '../components/PlanUsageBadge'
 import { fetchSubscriptionLifecycle } from '../utils/subscriptionLock'
 import {
   fetchParentContacts,
@@ -426,6 +427,9 @@ export default function DateSheetGenerator() {
     <div className="flex min-h-screen" style={{ background: '#f8fafc', fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className="no-print">
         <Sidebar />
+        <div className="fixed bottom-4 right-4 z-40">
+          <PlanUsageBadge metric="date_sheet" label="Date sheets this month" />
+        </div>
       </div>
       <style>{`
         @media print {

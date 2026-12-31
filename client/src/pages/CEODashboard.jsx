@@ -2870,7 +2870,7 @@ Promo label</label>
                     <p className="text-sm mb-4" style={{ color: '#64748b' }}>
                       Checked = available on that plan. You control every module per plan (including Starter) — tick/untick and Save.
                       Communication: <strong>chat</strong> = Messages tab, <strong>broadcast</strong> = Broadcast tab (independent).
-                      AI quotas (Insights / day, generates, token bag) are set under <strong>AI Control</strong>.
+                      AI quotas (Search / day, token bag, AI Actions generates) are set under <strong>AI Control</strong>.
                     </p>
                     {planAccessMsg && (
                       <div className="mb-4 text-sm px-3 py-2 rounded-xl" style={{ background: '#f0f9ff', color: '#0c4a6e' }}>{planAccessMsg}</div>
@@ -3136,7 +3136,6 @@ Promo label</label>
                             <thead>
                               <tr style={{ color: '#64748b' }}>
                                 <th className="text-left py-2">Plan</th>
-                                <th className="text-left py-2">Insights / day</th>
                                 <th className="text-left py-2">Search / day</th>
                                 <th className="text-left py-2">Token bag / day</th>
                                 <th className="text-left py-2">AI Actions generates / day</th>
@@ -3146,7 +3145,7 @@ Promo label</label>
                               {['free_trial', 'starter', 'standard', 'premium'].map((plan) => (
                                 <tr key={plan} style={{ borderTop: '1px solid #e2e8f0' }}>
                                   <td className="py-2 font-semibold capitalize">{plan.replace('_', ' ')}</td>
-                                  {['dailyInsightsQuota', 'dailySearchQuota', 'dailyTokenBag', 'dailyActionGenerates'].map((field) => (
+                                  {['dailySearchQuota', 'dailyTokenBag', 'dailyActionGenerates'].map((field) => (
                                     <td key={field} className="py-2">
                                       <input type="number" min="0"
                                         value={
@@ -3639,8 +3638,8 @@ Promo label</label>
             <p className="text-xs text-slate-500 mb-3">Per-school override (this school only).</p>
             {aiQuotaMsg && <p className="text-xs mb-2" style={{ color: '#0369a1' }}>{aiQuotaMsg}</p>}
             {[
-              ['dailyInsightsQuota', 'Insights / day'],
               ['dailySearchQuota', 'Web search / day'],
+              ['dailyTokenBag', 'Token bag / day'],
             ].map(([f, lab]) => (
               <div key={f} className="mb-3">
                 <label className="text-xs font-bold text-slate-500 block mb-1">{lab}</label>

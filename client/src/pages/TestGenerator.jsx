@@ -2,6 +2,7 @@ import axios from 'axios'
 import API_BASE_URL from '../config/api'
 import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
+import PlanUsageBadge from '../components/PlanUsageBadge';
 import { fetchSubscriptionLifecycle } from '../utils/subscriptionLock';
 
 export default function TestGenerator() {
@@ -239,6 +240,9 @@ return (
         {/* Fixed sidebar (drawer on mobile via Sidebar component) */}
         <div className="no-print">
           <Sidebar />
+        <div className="fixed bottom-4 right-4 z-40">
+          <PlanUsageBadge metric="test_generator" label="Tests this month" />
+        </div>
         </div>
 
         <style>{`

@@ -366,23 +366,7 @@ exports.getInsights = async (req, res) => {
     const draft = ruleBasedCards(stats, school);
     let polished = { cards: draft, source: 'rules', model: null };
     if (force) {
-      const q = await ensureQuota(school, planKey, 'insights', { consume: true }, config);
-      if (!q.ok) {
-        // Still return rule-based cards; surface quota note
-        school.aiInsightsCache = JSON.stringify({ cards: draft, source: 'rules', model: null });
-        school.aiInsightsCachedAt = new Date();
-        await school.save();
-        return res.json({
-          cards: draft,
-          source: 'rules',
-          model: null,
-          quota: publicQuota(school, config, planKey),
-          limitReached: true,
-          quotaNote: q.error || 'Daily AI Insights quota is 0 or used up. Raise it under CEO → AI Control, or try tomorrow.',
-          killSwitch: Boolean(config.killSwitch),
-        });
-      }
-
+      // Insights polish is gated by token bag only (no separate Insights/day counter)
       const polishEstimate = 900;
       const bag = await ensureTokenBag(school, config, { estimate: polishEstimate, consume: false });
       if (bag.ok) {
@@ -390,6 +374,13 @@ exports.getInsights = async (req, res) => {
         if (polished.source === 'ai') {
           await ensureTokenBag(school, config, { estimate: polishEstimate, consume: true });
         }
+      } else {
+        polished = {
+          cards: draft,
+          source: 'rules',
+          model: null,
+          quotaNote: bag.error || 'Token bag is empty for today. Upgrade or wait for the daily reset.',
+        };
       }
     }
 
@@ -633,8 +624,31 @@ exports.getAiUsage = async (req, res) => {
     if (!school) return res.status(404).json({ error: 'School not found.' });
     const config = await getAiConfig();
     const planKey = effectivePlanKey(school.plan);
+    const today = (() => {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    })();
+    const { tokenBagLimit } = require('../services/aiTokenBag');
+    let generateLimit = 5;
+    try {
+      const { generateLimitForPlan } = require('./aiActionsController');
+    } catch (_) {}
+    // Inline generate limit from AI config plan quotas
+    try {
+      const pq = config.planQuotas?.[planKey] || config.planQuotas?.[school.plan] || {};
+      if (pq.dailyActionGenerates != null) generateLimit = Number(pq.dailyActionGenerates) || generateLimit;
+    } catch (_) {}
+    const generates = school.aiActionUsageDate === today ? (Number(school.aiActionGenerateCount) || 0) : 0;
+    const tokensUsed = school.aiTokenBagDate === today ? (Number(school.aiTokenBagUsed) || 0) : 0;
+    const tokenBudget = tokenBagLimit(config, school);
     res.json({
       quota: publicQuota(school, config, planKey),
+      usage: {
+        generates,
+        generateLimit,
+        tokensUsed,
+        tokenBudget,
+      },
       killSwitch: Boolean(config.killSwitch),
       webSearchEnabled: Boolean(config.webSearchEnabled),
       plan: planKey,

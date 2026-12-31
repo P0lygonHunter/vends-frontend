@@ -292,15 +292,7 @@ export default function Dashboard() {
                   {aiMeta.locked && !canInsights ? 'Plan' : 'AI'}
                 </span>
               </div>
-              {aiMeta.quota && (
-                <div className="text-xs mt-3 opacity-90">
-                  Insights: {aiMeta.quota.insights?.used ?? 0}/{aiMeta.quota.insights?.limit ?? aiMeta.quota.dailyInsightsQuota ?? '—'}
-                  {' · '}
-                  Ask: {aiMeta.quota.ask?.used ?? aiMeta.quota.ai?.used ?? 0}/{aiMeta.quota.ask?.limit ?? aiMeta.quota.limit ?? '—'}
-                  {' · '}
-                  Search: {aiMeta.quota.search?.used ?? 0}/{aiMeta.quota.search?.limit ?? aiMeta.quota.dailySearchQuota ?? '—'}
-                </div>
-              )}
+
             </div>
 
             {aiMeta.locked && (

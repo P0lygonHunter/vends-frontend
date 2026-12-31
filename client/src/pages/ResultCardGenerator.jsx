@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import Sidebar from '../components/Sidebar';
+import PlanUsageBadge from '../components/PlanUsageBadge';
 import { fetchSubscriptionLifecycle } from '../utils/subscriptionLock';
 import API_BASE_URL from '../config/api';
 import { fetchParentContacts, fetchStudents, findStudent, phonesFromStudent, matchParentContact } from '../utils/seParentMatch';
@@ -322,7 +323,10 @@ const sendResultToParent = async () => {
           }
         }
       `}</style>
-      <div className="no-print"><Sidebar /></div>
+      <div className="no-print"><Sidebar />
+        <div className="fixed bottom-4 right-4 z-40">
+          <PlanUsageBadge metric="result_card" label="Result cards this term" />
+        </div></div>
       <div className="main-workspace app-main" style={{ flex: 1, padding: '24px' }}>
         {readOnly && (
           <div className="no-print" style={{ background: '#fef3c7', border: '1px solid #fcd34d', borderRadius: 10, padding: '10px 14px', marginBottom: 14, textAlign: 'center', fontSize: 13, fontWeight: 600, color: '#92400e' }}>
