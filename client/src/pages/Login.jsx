@@ -233,7 +233,7 @@ export default function Login() {
           Pakistan's Most Secure School Platform
         </h1>
         <p className="text-white opacity-75 text-base leading-relaxed mb-10 max-w-sm">
-          Manage students, attendance, fees & parent community — built for schools in 2026.
+          School management, communication, results, and parent updates — in one platform, with auto-PDF delivery for key documents.
         </p>
 
         <div className="flex flex-col gap-3">
