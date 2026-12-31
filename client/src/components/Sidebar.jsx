@@ -195,7 +195,7 @@ export default function Sidebar({ schoolName }) {
         <div className="text-xs font-bold px-3 mb-2" style={{ color: 'rgba(255,255,255,0.35)', letterSpacing: '1.5px' }}>
           MAIN
         </div>
-        {navItems.slice(0, 9).filter((item) => !isPlatformHiddenPath(schoolInfo?.plan, item.path, planFeatures)).map((item) => (
+        {navItems.slice(0, 9).filter((item) => pathAllowed(schoolInfo?.plan, item.path, planFeatures)).map((item) => (
           <div
             key={item.path}
             onClick={() => onNavClick(item)}
@@ -213,14 +213,14 @@ export default function Sidebar({ schoolName }) {
           >
             <item.icon size={18} strokeWidth={2} aria-hidden="true" />
             <span className="flex-1">{item.label}</span>
-            {!canAccessPath(item.path) && <span className="text-[10px]" style={{ color: '#fbbf24' }}>🔒</span>}
+            
           </div>
         ))}
 
         <div className="text-xs font-bold px-3 mb-2 mt-4" style={{ color: 'rgba(255,255,255,0.35)', letterSpacing: '1.5px' }}>
           MANAGEMENT
         </div>
-        {navItems.slice(9).filter((item) => !isPlatformHiddenPath(schoolInfo?.plan, item.path, planFeatures)).map((item) => (
+        {navItems.slice(9).filter((item) => pathAllowed(schoolInfo?.plan, item.path, planFeatures)).map((item) => (
           <div
             key={item.path}
             onClick={() => onNavClick(item)}
@@ -238,7 +238,7 @@ export default function Sidebar({ schoolName }) {
           >
             <item.icon size={18} strokeWidth={2} aria-hidden="true" />
             <span className="flex-1">{item.label}</span>
-            {!canAccessPath(item.path) && <span className="text-[10px]" style={{ color: '#fbbf24' }}>🔒</span>}
+            
           </div>
         ))}
       </div>

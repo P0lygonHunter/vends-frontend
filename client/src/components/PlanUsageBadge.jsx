@@ -4,27 +4,46 @@ import API_BASE_URL from '../config/api'
 
 /**
  * metric: test_generator | date_sheet | result_card
- * Renders a clear usage chip; shows defaults if API soft-fails.
+ * Always shows a chip. Uses /plan-usage; never shows upgrade/plan-gate copy.
  */
 export default function PlanUsageBadge({ metric, label }) {
   const [row, setRow] = useState(null)
-  const [err, setErr] = useState('')
 
   useEffect(() => {
     let cancelled = false
+    const apply = (u) => {
+      if (cancelled || !u) return
+      setRow({
+        used: Number(u.used) || 0,
+        limit: u.unlimited || u.limit == null ? null : Number(u.limit),
+        remaining: u.remaining != null ? Number(u.remaining) : null,
+        unlimited: Boolean(u.unlimited) || u.limit == null,
+      })
+    }
     axios
       .get(`${API_BASE_URL}/plan-usage`)
       .then((r) => {
         if (cancelled) return
         const u = r.data?.usage?.[metric]
-        if (u) setRow(u)
-        else setErr('No limit data')
+        if (u) apply(u)
+        else {
+          // limits object fallback
+          const lim = r.data?.limits
+          const key =
+            metric === 'test_generator' ? 'test_generator_month'
+            : metric === 'date_sheet' ? 'date_sheet_month'
+            : metric === 'result_card' ? 'result_card_term'
+            : null
+          if (lim && key) {
+            const limit = lim[key]
+            apply({ used: 0, limit, remaining: limit, unlimited: limit == null })
+          }
+        }
       })
-      .catch((e) => {
+      .catch(() => {
         if (cancelled) return
-        setErr(e.response?.data?.error || 'Could not load usage')
-        // Soft zeros so UI is never empty
-        setRow({ used: 0, limit: null, remaining: null, unlimited: true })
+        // Silent soft default — no upgrade text
+        apply({ used: 0, limit: null, remaining: null, unlimited: true })
       })
     return () => { cancelled = true }
   }, [metric])
@@ -39,8 +58,8 @@ export default function PlanUsageBadge({ metric, label }) {
   }
   const lim = row.unlimited || row.limit == null ? '∞' : row.limit
   const left = row.unlimited || row.limit == null
-    ? 'No monthly cap'
-    : `${Math.max(0, (row.remaining != null ? row.remaining : (row.limit - row.used)))} left`
+    ? 'No cap on your plan'
+    : `${Math.max(0, row.remaining != null ? row.remaining : (row.limit - row.used))} left`
 
   return (
     <div
@@ -50,7 +69,6 @@ export default function PlanUsageBadge({ metric, label }) {
       <span className="text-xs opacity-70 font-medium">{label || metric}</span>
       <span className="font-bold text-base">{row.used ?? 0} / {lim}</span>
       <span className="text-[11px] opacity-50">{left}</span>
-      {err ? <span className="text-[10px] opacity-40">{err}</span> : null}
     </div>
   )
 }

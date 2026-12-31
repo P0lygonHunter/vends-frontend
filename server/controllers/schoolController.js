@@ -413,6 +413,12 @@ exports.checkSchool = async (req, res) => {
       purgeDays: life.purgeDays,
       daysPastExpiry: life.daysPastExpiry,
       planFeatures: await applyPlatformToFeatures(await featuresForSchoolPlanAsync(school.plan)),
+      planUsage: await (async () => {
+        try {
+          const planUsage = require('../services/planUsageService');
+          return await planUsage.getUsageSummary(school);
+        } catch (_) { return null; }
+      })(),
       effectivePlan: effectivePlanKey(school.plan),
       chatCaps: chatCapsForPlan(school.plan),
     });

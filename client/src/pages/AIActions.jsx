@@ -130,19 +130,15 @@ export default function AIActions() {
     } catch (err) {
       const data = err.response?.data
       const deniedByPlan = planFeatures != null && planFeatures.ai_actions === false
-      if (deniedByPlan || data?.code === 'AI_ACTIONS_LOCKED' || data?.code === 'PLAN_REQUIRED') {
-        if (deniedByPlan) {
-          setMsg('This feature is not included in your current plan. Upgrade from Subscription.')
-        } else if (planFeatures != null && planFeatures.ai_actions === true) {
-          // CEO matrix allows — do not show upgrade banner for transient/old API errors
-          setMsg('')
-        } else {
-          setMsg(data?.error || 'Failed to load drafts. Please try again.')
-        }
-        if (data?.code === 'AI_ACTIONS_LOCKED' || data?.code === 'PLAN_REQUIRED') setActions([])
+      if (deniedByPlan) {
+        setMsg('This feature is not included in your current plan. Upgrade from Subscription.')
+        setActions([])
       } else {
-        setMsg(data?.error || 'Failed to load drafts. Please try again.')
+        // Never show "Standard plan or higher" when CEO matrix allows this plan
+        setMsg(data?.code === 'PLAN_REQUIRED' ? '' : (data?.error || 'Failed to load drafts. Please try again.'))
       }
+      // Keep usage chip usable even if list fails
+      setUsage((prev) => prev || { generates: 0, generateLimit: 0, tokensUsed: 0, tokenBudget: 0 })
     } finally {
       setLoading(false)
     }
@@ -1371,12 +1367,12 @@ export default function AIActions() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
           <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
             <div className="text-xs opacity-60">AI templates today</div>
-            <div className="font-bold">{usage ? `${usage.generates}/${usage.generateLimit || '—'}` : '…'}</div>
+            <div className="font-bold">{`${usage?.generates ?? 0}/${usage?.generateLimit ?? '—'}`}</div>
             <div className="text-[10px] opacity-50 mt-0.5">Fee · absence · weekly · monthly</div>
           </div>
           <div className="rounded-xl p-3 border text-sm" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
             <div className="text-xs opacity-60">Token bag today</div>
-            <div className="font-bold">{usage ? `${usage.tokensUsed}/${usage.tokenBudget || '—'}` : '…'}</div>
+            <div className="font-bold">{`${usage?.tokensUsed ?? 0}/${usage?.tokenBudget ?? '—'}`}</div>
             <div className="text-[10px] opacity-50 mt-0.5">AI Polish · Ask AI · Insights refresh</div>
           </div>
           <div className="rounded-xl p-3 border md:col-span-2 text-sm space-y-2" style={{ background: 'var(--app-card)', borderColor: 'var(--app-border)', color: 'var(--app-text)' }}>
