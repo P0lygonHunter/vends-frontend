@@ -417,7 +417,34 @@ exports.checkSchool = async (req, res) => {
         try {
           const planUsage = require('../services/planUsageService');
           return await planUsage.getUsageSummary(school);
-        } catch (_) { return null; }
+        } catch (e) {
+          console.error('[checkSchool planUsage]', e.message);
+          return null;
+        }
+      })(),
+      aiUsage: await (async () => {
+        try {
+          const { getAiConfig } = require('../services/aiConfigService');
+          const { tokenBagLimit } = require('../services/aiTokenBag');
+          const { effectivePlanKey: ep } = require('../config/moduleAccess');
+          const config = await getAiConfig();
+          const planKey = ep(school.plan);
+          const today = new Date().toISOString().slice(0, 10);
+          const pq = (config.planQuotas && (config.planQuotas[planKey] || config.planQuotas[school.plan])) || {};
+          let generateLimit = 5;
+          if (pq.dailyActionGenerates != null && pq.dailyActionGenerates !== '') {
+            generateLimit = Math.max(0, Number(pq.dailyActionGenerates) || 0);
+          }
+          return {
+            generates: school.aiActionUsageDate === today ? (Number(school.aiActionGenerateCount) || 0) : 0,
+            generateLimit,
+            tokensUsed: school.aiTokenBagDate === today ? (Number(school.aiTokenBagUsed) || 0) : 0,
+            tokenBudget: tokenBagLimit(config, school),
+          };
+        } catch (e) {
+          console.error('[checkSchool aiUsage]', e.message);
+          return null;
+        }
       })(),
       effectivePlan: effectivePlanKey(school.plan),
       chatCaps: chatCapsForPlan(school.plan),

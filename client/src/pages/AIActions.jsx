@@ -145,6 +145,28 @@ export default function AIActions() {
   }, [status, planFeatures])
 
   useEffect(() => { load() }, [load])
+
+  // Reliable fallback: school/check embeds aiUsage (templates + token bag)
+  useEffect(() => {
+    const schoolId = localStorage.getItem('schoolId')
+    if (!schoolId) return
+    fetchSchoolInfo(schoolId)
+      .then((res) => {
+        const u = res.data?.aiUsage
+        if (!u) return
+        setUsage((prev) => {
+          const need = !prev || (!prev.generateLimit && !prev.tokenBudget)
+          if (!need && prev.generateLimit > 0) return prev
+          return {
+            generates: Number(u.generates) || 0,
+            generateLimit: Number(u.generateLimit) || 0,
+            tokensUsed: Number(u.tokensUsed) || 0,
+            tokenBudget: Number(u.tokenBudget) || 0,
+          }
+        })
+      })
+      .catch(() => {})
+  }, [])
   useEffect(() => {
     axios.get(`${API_BASE_URL}/ai/usage`, { headers: h() })
       .then((r) => {

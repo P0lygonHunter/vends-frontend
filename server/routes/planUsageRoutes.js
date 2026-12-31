@@ -3,42 +3,55 @@ const router = express.Router();
 const { requireSchoolAuth } = require('../middleware/auth');
 const School = require('../models/School');
 const planUsage = require('../services/planUsageService');
-const { limitsForPlan, limitsForPlanAsync, DEFAULT_LIMITS, normalizePlan } = require('../config/planLimits');
+const { limitsForPlanAsync, DEFAULT_LIMITS, normalizePlan } = require('../config/planLimits');
 
-/** Always 200 for authenticated school — never block the limit badges UI */
+const VERSION = 'plan-usage-v3';
+
+function emptyRow(limit) {
+  return {
+    used: 0,
+    limit: limit == null ? null : Number(limit),
+    remaining: limit == null ? null : Number(limit),
+    period: '',
+    unlimited: limit == null,
+  };
+}
+
+function summaryFromLimits(plan, limits) {
+  return {
+    version: VERSION,
+    plan,
+    limits,
+    usage: {
+      test_generator: emptyRow(limits.test_generator_month),
+      ai_actions: emptyRow(limits.ai_actions_month),
+      ai_ask: emptyRow(limits.ai_ask_month),
+      result_card: emptyRow(limits.result_card_term),
+      date_sheet: emptyRow(limits.date_sheet_month),
+    },
+  };
+}
+
+/** GET — always 200 when authenticated */
 router.get('/plan-usage', requireSchoolAuth, async (req, res) => {
   try {
     const school = await School.findById(req.auth.schoolId).select('_id plan currentAcademicYearId');
-    if (!school) return res.status(404).json({ error: 'School not found' });
+    if (!school) return res.status(404).json({ error: 'School not found', version: VERSION });
     const summary = await planUsage.getUsageSummary(school);
+    summary.version = VERSION;
     return res.json(summary);
   } catch (err) {
     console.error('[plan-usage GET]', err);
-    // Soft fallback so UI still shows CEO defaults
     try {
-      const plan = req.schoolPlan || 'starter';
-      const limits = await limitsForPlanAsync(plan).catch(() => DEFAULT_LIMITS[normalizePlan(plan)] || DEFAULT_LIMITS.starter);
-      const empty = (limit) => ({
-        used: 0,
-        limit: limit == null ? null : limit,
-        remaining: limit == null ? null : limit,
-        period: '',
-        unlimited: limit == null,
-      });
-      return res.json({
-        plan,
-        limits,
-        usage: {
-          test_generator: empty(limits.test_generator_month),
-          ai_actions: empty(limits.ai_actions_month),
-          ai_ask: empty(limits.ai_ask_month),
-          result_card: empty(limits.result_card_term),
-          date_sheet: empty(limits.date_sheet_month),
-        },
-        warning: err.message || 'fallback',
-      });
+      const plan = req.schoolPlan || req.auth?.plan || 'starter';
+      const limits = await limitsForPlanAsync(plan).catch(
+        () => DEFAULT_LIMITS[normalizePlan(plan)] || DEFAULT_LIMITS.starter
+      );
+      const body = summaryFromLimits(plan, limits);
+      body.warning = String(err.message || 'fallback');
+      return res.status(200).json(body);
     } catch (e2) {
-      return res.status(500).json({ error: err.message || 'plan-usage failed' });
+      return res.status(200).json(summaryFromLimits('starter', DEFAULT_LIMITS.starter));
     }
   }
 });
@@ -56,7 +69,7 @@ router.post('/plan-usage/consume', requireSchoolAuth, async (req, res) => {
     const result = await planUsage.consumeLimit(school, metric, { amount });
     if (!result.ok) {
       return res.status(429).json({
-        error: result.error,
+        error: result.error || 'You have reached the usage limit for this feature on your current plan. Upgrade from Subscription for higher limits, or wait until the next period.',
         code: result.code || 'PLAN_LIMIT',
         used: result.used,
         limit: result.limit,
@@ -74,9 +87,9 @@ router.get('/plan-usage/limits', requireSchoolAuth, async (req, res) => {
   try {
     const plan = req.schoolPlan || 'starter';
     const limits = await limitsForPlanAsync(plan);
-    res.json({ plan, limits });
+    res.json({ version: VERSION, plan, limits });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(200).json({ version: VERSION, plan: 'starter', limits: DEFAULT_LIMITS.starter });
   }
 });
 

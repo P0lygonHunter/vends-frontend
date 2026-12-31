@@ -194,6 +194,7 @@ app.use('/api', parentRoutes);
 app.use('/api', teacherAuthRoutes);
 app.use('/api', communityRoutes);
 app.use('/api', paymentRoutes);
+app.use('/api', planUsageRoutes);
 app.use('/api', academicRoutes);
 app.use('/api', studentRoutes);
 app.use('/api', teacherRoutes);
@@ -207,7 +208,6 @@ app.use('/api', moduleRoutes);
 app.use('/api', financialRoutes);
 app.use('/api', aiRoutes);
 app.use('/api', storageRoutes);
-app.use('/api', planUsageRoutes);
 
 if (process.env.NODE_ENV !== 'production') app.get('/api/debug/db', requireCeoAuth, async (req, res) => {
   try {

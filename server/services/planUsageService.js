@@ -44,7 +44,7 @@ async function checkLimit(school, metric, opts = {}) {
       limit,
       remaining: Math.max(0, limit - used),
       period,
-      error: `Plan limit reached for ${metric.replace(/_/g, ' ')} (${used}/${limit} this period). Upgrade your plan or wait for the next period.`,
+      error: `You have reached the limit for ${metric.replace(/_/g, ' ')} (${used}/${limit} this period). Upgrade your plan for higher usage, or wait until the next period.`,
       code: 'PLAN_LIMIT',
     };
   }
