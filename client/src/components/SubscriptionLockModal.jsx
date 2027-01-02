@@ -64,7 +64,7 @@ export default function SubscriptionLockModal({ children }) {
     localStorage.removeItem('authToken')
     localStorage.removeItem('schoolId')
     localStorage.removeItem('schoolName')
-    navigate('/', { replace: true })
+    navigate('/login', { replace: true })
   }
 
   const dismissGrace = () => {

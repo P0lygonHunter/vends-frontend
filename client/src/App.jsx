@@ -11,6 +11,7 @@ import ForgotPassword from './pages/ForgotPassword'
 import PwaOpen from './pages/PwaOpen'
 import Register from './pages/Register'
 import LegalPage from './pages/LegalPage'
+import LandingPage from './pages/landing/LandingPage'
 
 // Main Application Pages
 import Dashboard from './pages/Dashboard'
@@ -61,7 +62,7 @@ import TestGenerator from './pages/TestGenerator'
 import DateSheetGenerator from './pages/DateSheetGenerator'
 import ResultCardGenerator from './pages/ResultCardGenerator'
 
-const SchoolRoute = () => localStorage.getItem('authToken') ? <SubscriptionLockModal><PlanGuard><Outlet /></PlanGuard></SubscriptionLockModal> : <Navigate to="/" replace />
+const SchoolRoute = () => localStorage.getItem('authToken') ? <SubscriptionLockModal><PlanGuard><Outlet /></PlanGuard></SubscriptionLockModal> : <Navigate to="/login" replace />
 const CeoRoute = () => localStorage.getItem('ceoAuthToken') ? <Outlet /> : <Navigate to="/ceo/login" replace />
 const ParentRoute = () => localStorage.getItem('parentAuthToken')
   ? <Outlet />
@@ -89,7 +90,9 @@ function App() {
 
         {/* Auth Routes */}
         <Route path="/open" element={<PwaOpen />} />
-        <Route path="/" element={<Login />} />
+        {/* Marketing landing (public). School auth is /login */}
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/register" element={<Register />} />
         <Route path="/about" element={<LegalPage />} />

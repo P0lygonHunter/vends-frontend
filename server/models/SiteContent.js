@@ -47,6 +47,22 @@ const DEFAULTS = {
     'Phone / WhatsApp: {{supportPhone}}\n\n' +
     'For account access, trial questions, billing, or data requests, include your school name and admin email so we can locate your account quickly.\n\n' +
     'Product feedback and pilot school support are welcome during early access.',
+
+  // Marketing landing page (/) — editable from CEO → Site & Legal
+  landingHeadline:
+    'School management, communication, results, and parent updates — in one platform',
+  landingTagline: 'Time is your real money.',
+  landingOneLiner: 'with auto-PDF delivery for key documents.',
+  landingPrimaryCta: 'Book a 15-minute demo',
+  landingSecondaryCta: 'Sign in to your school',
+  landingF1Title: 'One login',
+  landingF1Body: 'Staff, records, parents',
+  landingF2Title: 'Roll number',
+  landingF2Body: 'Reports without the search',
+  landingF3Title: 'Auto PDF',
+  landingF3Body: 'Results, sheets, reports',
+  landingDemoNote:
+    'We walk through your real workflow — attendance, fees, result cards, and parent messaging.',
 };
 
 const SiteContentSchema = new mongoose.Schema(
@@ -64,6 +80,19 @@ const SiteContentSchema = new mongoose.Schema(
     refundBody: { type: String, default: DEFAULTS.refundBody },
     contactTitle: { type: String, default: DEFAULTS.contactTitle },
     contactBody: { type: String, default: DEFAULTS.contactBody },
+
+    landingHeadline: { type: String, default: DEFAULTS.landingHeadline },
+    landingTagline: { type: String, default: DEFAULTS.landingTagline },
+    landingOneLiner: { type: String, default: DEFAULTS.landingOneLiner },
+    landingPrimaryCta: { type: String, default: DEFAULTS.landingPrimaryCta },
+    landingSecondaryCta: { type: String, default: DEFAULTS.landingSecondaryCta },
+    landingF1Title: { type: String, default: DEFAULTS.landingF1Title },
+    landingF1Body: { type: String, default: DEFAULTS.landingF1Body },
+    landingF2Title: { type: String, default: DEFAULTS.landingF2Title },
+    landingF2Body: { type: String, default: DEFAULTS.landingF2Body },
+    landingF3Title: { type: String, default: DEFAULTS.landingF3Title },
+    landingF3Body: { type: String, default: DEFAULTS.landingF3Body },
+    landingDemoNote: { type: String, default: DEFAULTS.landingDemoNote },
   },
   { timestamps: true }
 );
@@ -95,6 +124,20 @@ SiteContentSchema.statics.toPublic = function toPublic(doc) {
     terms: { title: d.termsTitle || DEFAULTS.termsTitle, body: fill(d.termsBody || DEFAULTS.termsBody) },
     refund: { title: d.refundTitle || DEFAULTS.refundTitle, body: fill(d.refundBody || DEFAULTS.refundBody) },
     contact: { title: d.contactTitle || DEFAULTS.contactTitle, body: fill(d.contactBody || DEFAULTS.contactBody) },
+    landing: {
+      headline: d.landingHeadline || DEFAULTS.landingHeadline,
+      tagline: d.landingTagline || DEFAULTS.landingTagline,
+      oneLiner: d.landingOneLiner || DEFAULTS.landingOneLiner,
+      primaryCta: d.landingPrimaryCta || DEFAULTS.landingPrimaryCta,
+      secondaryCta: d.landingSecondaryCta || DEFAULTS.landingSecondaryCta,
+      f1Title: d.landingF1Title || DEFAULTS.landingF1Title,
+      f1Body: d.landingF1Body || DEFAULTS.landingF1Body,
+      f2Title: d.landingF2Title || DEFAULTS.landingF2Title,
+      f2Body: d.landingF2Body || DEFAULTS.landingF2Body,
+      f3Title: d.landingF3Title || DEFAULTS.landingF3Title,
+      f3Body: d.landingF3Body || DEFAULTS.landingF3Body,
+      demoNote: d.landingDemoNote || DEFAULTS.landingDemoNote,
+    },
     updatedAt: d.updatedAt || null,
   };
 };

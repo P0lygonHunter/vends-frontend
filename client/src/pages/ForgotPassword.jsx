@@ -66,7 +66,7 @@ export default function ForgotPassword() {
         newPassword,
       })
       setMsg(res.data.message || 'Password updated. You can sign in.')
-      setTimeout(() => navigate('/', { replace: true }), 1500)
+      setTimeout(() => navigate('/login', { replace: true }), 1500)
     } catch (err) {
       setError(err.response?.data?.error || 'Reset failed. Request a new code if it expired.')
     } finally {
@@ -179,7 +179,7 @@ export default function ForgotPassword() {
         )}
 
         <p className="mt-6 text-center text-sm">
-          <Link to="/" className="font-semibold" style={{ color: '#0284c7' }}>← Back to login</Link>
+          <Link to="/login" className="font-semibold" style={{ color: '#0284c7' }}>← Back to login</Link>
         </p>
       </div>
     </div>

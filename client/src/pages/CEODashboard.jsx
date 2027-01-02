@@ -2496,8 +2496,9 @@ export default function CEODashboard() {
                 <div className="bg-white rounded-2xl border p-6" style={{ borderColor: '#e2e8f0' }}>
                   <h3 className="font-bold text-base mb-1">Site contact & legal pages</h3>
                   <p className="text-xs mb-5" style={{ color: '#94a3b8' }}>
-                    Changes appear on public pages: /about, /privacy, /terms, /refund, /contact.
+                    Changes appear on public pages: / (landing), /about, /privacy, /terms, /refund, /contact.
                     In body text you may type {'{{supportEmail}}'} and {'{{supportPhone}}'} — they are replaced automatically.
+                    Landing page lives at route / — school sign-in is /login.
                   </p>
                   {siteContentLoading && <div className="text-sm text-slate-400 mb-4">Loading…</div>}
                   {siteContentMsg && (
@@ -2555,6 +2556,51 @@ export default function CEODashboard() {
                           />
                         </div>
                       ))}
+
+                      {/* Marketing landing page fields — public route / */}
+                      <div className="mt-2 pt-6 border-t" style={{ borderColor: '#e2e8f0' }}>
+                        <h4 className="font-bold text-sm mb-1" style={{ fontFamily: 'Syne,sans-serif' }}>Marketing landing page</h4>
+                        <p className="text-xs mb-4" style={{ color: '#94a3b8' }}>
+                          Shown on the public home page (/). Book demo uses support phone (WhatsApp) when set.
+                        </p>
+                        <div className="flex flex-col gap-4">
+                          {[
+                            ['landingHeadline', 'Headline', 2],
+                            ['landingTagline', 'Tagline (under logo)', 1],
+                            ['landingOneLiner', 'One-liner under headline', 2],
+                            ['landingPrimaryCta', 'Primary button (Book demo)', 1],
+                            ['landingSecondaryCta', 'Secondary button (Sign in)', 1],
+                            ['landingDemoNote', 'Note under buttons', 2],
+                            ['landingF1Title', 'Feature 1 title', 1],
+                            ['landingF1Body', 'Feature 1 body', 1],
+                            ['landingF2Title', 'Feature 2 title', 1],
+                            ['landingF2Body', 'Feature 2 body', 1],
+                            ['landingF3Title', 'Feature 3 title', 1],
+                            ['landingF3Body', 'Feature 3 body', 1],
+                          ].map(([key, label, rows]) => (
+                            <div key={key}>
+                              <label className="text-xs font-semibold mb-1 block" style={{ color: '#475569' }}>{label}</label>
+                              {rows > 1 ? (
+                                <textarea
+                                  rows={rows}
+                                  value={siteContentForm[key] || ''}
+                                  onChange={(e) => setSiteContentForm((f) => ({ ...f, [key]: e.target.value }))}
+                                  className="w-full px-4 py-2 rounded-xl border text-sm outline-none"
+                                  style={{ borderColor: '#e2e8f0', background: '#fff' }}
+                                />
+                              ) : (
+                                <input
+                                  value={siteContentForm[key] || ''}
+                                  onChange={(e) => setSiteContentForm((f) => ({ ...f, [key]: e.target.value }))}
+                                  className="w-full px-4 py-2 rounded-xl border text-sm outline-none"
+                                  style={{ borderColor: '#e2e8f0', background: '#fff' }}
+                                />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
                       <button
                         type="button"
                         disabled={siteContentSaving}
